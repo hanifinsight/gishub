@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>SIG Tani &mdash; Pemetaan Pertanian &amp; Sosial Ekonomi Kabupaten Pekalongan</title>
+
+<!-- ============ LIBRARIES (CDN) ============ -->
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<!-- Leaflet core -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Leaflet.Draw -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.css" />
+<script src="https://unpkg.com/leaflet-draw@1.0.4/dist/leaflet.draw.js"></script>
+<!-- Turf.js (geospatial calculation) -->
+<script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --clr-canvas: #F6F4EE;      /* warm paper background for panels */
+    --clr-ink: #223027;          /* deep forest ink */
+    --clr-forest: #22402F;       /* header / primary dark green */
+    --clr-forest-2:#2E5240;
+    --clr-soil: #A65A2E;         /* soil/terracotta accent */
+    --clr-soil-dark:#8A4823;
+    --clr-line: #E4DFD3;
+    --clr-padi:#D4A017;
+    --clr-jagung:#E8A33D;
+    --clr-kopi:#6F4E37;
+    --clr-sayuran:#4A7C59;
+  }
+  html,body{height:100%; margin:0; font-family:'Inter',sans-serif; background:var(--clr-canvas); color:var(--clr-ink); overflow:hidden;}
+  .font-display{font-family:'Sora',sans-serif;}
+  .font-mono{font-family:'JetBrains Mono',monospace;}
+
+  #map{ height:100%; width:100%; background:#dfe7e0; }
+  .leaflet-popup-content-wrapper{ border-radius:10px; font-family:'Inter',sans-serif; }
+  .leaflet-popup-content{ margin:12px 14px; min-width:220px; }
+
+  /* Sidebar scrollbar */
+  .sidebar-scroll::-webkit-scrollbar{ width:6px; }
+  .sidebar-scroll::-webkit-scrollbar-thumb{ background:#C9C2AE; border-radius:6px; }
+  .sidebar-scroll::-webkit-scrollbar-track{ background:transparent; }
+
+  .badge{ display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:600; padding:2px 8px; border-radius:999px; }
+
+  .stat-card{ background:#fff; border:1px solid var(--clr-line); border-radius:12px; padding:12px 14px; }
+
+  .lahan-card{ border:1px solid var(--clr-line); border-radius:10px; padding:10px 12px; background:#fff; transition:box-shadow .15s ease, border-color .15s ease; }
+  .lahan-card:hover{ border-color:var(--clr-soil); box-shadow:0 2px 8px rgba(34,48,39,0.06); }
+
+  .btn-primary{ background:var(--clr-forest); color:#F6F4EE; }
+  .btn-primary:hover{ background:var(--clr-forest-2); }
+  .btn-soil{ background:var(--clr-soil); color:#fff; }
+  .btn-soil:hover{ background:var(--clr-soil-dark); }
+
+  input[type=text], input[type=number], select{
+    border:1px solid var(--clr-line); border-radius:8px; padding:8px 10px; width:100%; font-size:14px; background:#fff;
+  }
+  input:focus, select:focus{ outline:none; border-color: var(--clr-soil); box-shadow:0 0 0 3px rgba(166,90,46,0.12); }
+
+  #modal-overlay{ backdrop-filter: blur(2px); }
+
+  .tab-btn.active{ background:var(--clr-forest); color:#fff; }
+
+  .leaflet-control-layers{ border-radius:10px !important; font-family:'Inter',sans-serif; }
+
+  /* small legend swatch */
+  .swatch{ width:10px; height:10px; border-radius:2px; display:inline-block; }
+
+  ::-webkit-scrollbar{ width:6px; height:6px;}
+  ::-webkit-scrollbar-thumb{ background:#cfc8b4; border-radius:6px;}
+</style>
+</head>
+<body>
+
+<div class="flex flex-col h-screen">
+
+  <!-- ============ HEADER ============ -->
+  <header class="flex items-center justify-between px-5 py-3 shadow-sm z-[1000]" style="background:var(--clr-forest);">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-lg flex items-center justify-center" style="background:var(--clr-soil);">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l5.447 2.724A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="font-display text-white text-base font-bold leading-tight">SIG Tani Pekalongan</h1>
+        <p class="text-[11px] text-white/60 -mt-0.5">Analisis Spasial Pertanian &amp; Sosial Ekonomi</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="storage-indicator" class="hidden md:inline-flex items-center gap-1.5 text-[11px] font-mono text-white/70 px-2.5 py-1 rounded-full border border-white/15">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> localStorage aktif
+      </span>
+      <button id="btn-toggle-sidebar" class="md:hidden text-white/80 hover:text-white p-2 rounded-lg border border-white/15">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============ MAIN BODY ============ -->
+  <div class="flex flex-1 min-h-0 relative">
+
+    <!-- ============ SIDEBAR ============ -->
+    <aside id="sidebar" class="w-[340px] shrink-0 border-r flex flex-col min-h-0 z-[900] bg-[var(--clr-canvas)]" style="border-color:var(--clr-line);">
+
+      <!-- Tabs -->
+      <div class="flex gap-1 p-3 pb-0">
+        <button class="tab-btn active flex-1 text-xs font-semibold py-2 rounded-lg transition" data-tab="dashboard">Dashboard</button>
+        <button class="tab-btn flex-1 text-xs font-semibold py-2 rounded-lg transition text-[var(--clr-ink)]/70" data-tab="data">Data Lahan</button>
+        <button class="tab-btn flex-1 text-xs font-semibold py-2 rounded-lg transition text-[var(--clr-ink)]/70" data-tab="io">Impor / Ekspor</button>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto sidebar-scroll p-4 space-y-4">
+
+        <!-- ---------- TAB: DASHBOARD ---------- -->
+        <section id="tab-dashboard" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div class="stat-card">
+              <p class="text-[11px] text-[var(--clr-ink)]/60 font-medium">Total Luas Lahan</p>
+              <p id="stat-total-area" class="font-display text-2xl font-bold mt-1" style="color:var(--clr-forest);">0.00</p>
+              <p class="text-[11px] text-[var(--clr-ink)]/50">Hektar</p>
+            </div>
+            <div class="stat-card">
+              <p class="text-[11px] text-[var(--clr-ink)]/60 font-medium">Jumlah Poligon</p>
+              <p id="stat-total-count" class="font-display text-2xl font-bold mt-1" style="color:var(--clr-soil);">0</p>
+              <p class="text-[11px] text-[var(--clr-ink)]/50">Bidang lahan</p>
+            </div>
+          </div>
+
+          <div class="stat-card">
+            <p class="text-xs font-semibold mb-3">Distribusi Jenis Komoditas</p>
+            <div id="stat-komoditas-list" class="space-y-2.5"></div>
+          </div>
+
+          <div class="stat-card">
+            <p class="text-xs font-semibold mb-3">Kategori Ekonomi Pemilik</p>
+            <div id="stat-ekonomi-list" class="space-y-2.5"></div>
+          </div>
+
+          <div class="stat-card">
+            <p class="text-xs font-semibold mb-2">Legenda Peta</p>
+            <div class="grid grid-cols-2 gap-y-1.5 text-[11px]">
+              <div class="flex items-center gap-1.5"><span class="swatch" style="background:var(--clr-padi)"></span>Padi</div>
+              <div class="flex items-center gap-1.5"><span class="swatch" style="background:var(--clr-jagung)"></span>Jagung</div>
+              <div class="flex items-center gap-1.5"><span class="swatch" style="background:var(--clr-kopi)"></span>Kopi</div>
+              <div class="flex items-center gap-1.5"><span class="swatch" style="background:var(--clr-sayuran)"></span>Sayuran</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ---------- TAB: DATA LAHAN (list + update/delete) ---------- -->
+        <section id="tab-data" class="space-y-2 hidden">
+          <p class="text-xs text-[var(--clr-ink)]/60 mb-2">Klik sebuah bidang untuk menyorotnya di peta. Gunakan tombol untuk mengubah atau menghapus data.</p>
+          <div id="lahan-list" class="space-y-2"></div>
+          <p id="lahan-empty" class="text-xs text-[var(--clr-ink)]/40 italic text-center py-6">Belum ada data lahan. Gambar poligon di peta untuk memulai.</p>
+        </section>
+
+        <!-- ---------- TAB: IMPOR / EKSPOR ---------- -->
+        <section id="tab-io" class="space-y-4 hidden">
+          <div class="stat-card space-y-2">
+            <p class="text-xs font-semibold">Ekspor Data</p>
+            <p class="text-[11px] text-[var(--clr-ink)]/60">Unduh seluruh data lahan pada peta sebagai file GeoJSON permanen.</p>
+            <button id="btn-export" class="btn-soil w-full text-xs font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3"/></svg>
+              Download GeoJSON
+            </button>
+          </div>
+
+          <div class="stat-card space-y-2">
+            <p class="text-xs font-semibold">Impor Data</p>
+            <p class="text-[11px] text-[var(--clr-ink)]/60">Unggah file <span class="font-mono">.geojson</span> atau <span class="font-mono">.csv</span> (kolom WKT/koordinat) untuk memuat data ke peta.</p>
+            <label class="btn-primary w-full text-xs font-semibold py-2.5 rounded-lg flex items-center justify-center gap-2 cursor-pointer">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M17 8l-5-5-5 5M12 3v12"/></svg>
+              Upload GeoJSON / CSV
+              <input id="file-input" type="file" accept=".geojson,.json,.csv" class="hidden" />
+            </label>
+            <div class="flex items-center gap-2 pt-1">
+              <input id="chk-replace" type="checkbox" class="w-3.5 h-3.5" />
+              <label for="chk-replace" class="text-[11px] text-[var(--clr-ink)]/60">Ganti semua data (bukan gabungkan)</label>
+            </div>
+          </div>
+
+          <div class="stat-card space-y-2">
+            <p class="text-xs font-semibold text-red-700">Reset Data</p>
+            <p class="text-[11px] text-[var(--clr-ink)]/60">Menghapus seluruh data di localStorage dan memuat ulang contoh data awal.</p>
+            <button id="btn-reset" class="w-full text-xs font-semibold py-2.5 rounded-lg border border-red-200 text-red-700 hover:bg-red-50">Reset ke Data Contoh</button>
+          </div>
+
+          <p class="text-[10px] text-[var(--clr-ink)]/40 leading-relaxed">
+            Format CSV yang didukung: kolom <span class="font-mono">wkt</span> berisi geometri <span class="font-mono">POLYGON((lng lat, lng lat, ...))</span>, ditambah kolom atribut <span class="font-mono">nama_pemilik, komoditas, estimasi_panen, kategori_ekonomi</span>.
+          </p>
+        </section>
+
+      </div>
+    </aside>
+
+    <!-- ============ MAP ============ -->
+    <main class="flex-1 relative min-w-0">
+      <div id="map"></div>
+
+      <!-- Drawing helper hint -->
+      <div id="draw-hint" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[800] bg-white shadow-md rounded-full px-4 py-1.5 text-[11px] font-medium border" style="border-color:var(--clr-line);">
+        Gambar batas lahan pada peta, lalu klik titik awal untuk mengakhiri.
+      </div>
+    </main>
+  </div>
+</div>
+
+<!-- ============ MODAL: FORM ATRIBUT LAHAN (CREATE / UPDATE) ============ -->
+<div id="modal-overlay" class="hidden fixed inset-0 bg-black/40 z-[2000] flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-md overflow-hidden">
+    <div class="px-5 py-4 flex items-center justify-between" style="background:var(--clr-forest);">
+      <h2 id="modal-title" class="font-display text-white font-bold text-sm">Data Atribut Lahan</h2>
+      <button id="modal-close" class="text-white/70 hover:text-white">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <form id="attribute-form" class="p-5 space-y-3.5">
+      <div>
+        <label class="text-xs font-semibold block mb-1">Nama Pemilik Lahan</label>
+        <input id="f-nama" type="text" required placeholder="cth. Bapak Slamet" />
+      </div>
+      <div>
+        <label class="text-xs font-semibold block mb-1">Jenis Komoditas</label>
+        <select id="f-komoditas" required>
+          <option value="Padi">Padi</option>
+          <option value="Jagung">Jagung</option>
+          <option value="Kopi">Kopi</option>
+          <option value="Sayuran">Sayuran</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs font-semibold block mb-1">Estimasi Panen (Ton)</label>
+          <input id="f-panen" type="number" min="0" step="0.1" required placeholder="0.0" />
+        </div>
+        <div>
+          <label class="text-xs font-semibold block mb-1">Luas Lahan (Ha)</label>
+          <input id="f-luas" type="text" readonly class="bg-gray-100 font-mono text-sm" />
+        </div>
+      </div>
+      <div>
+        <label class="text-xs font-semibold block mb-1">Kategori Ekonomi Pemilik</label>
+        <select id="f-ekonomi" required>
+          <option value="Pra-Sejahtera">Pra-Sejahtera</option>
+          <option value="Sejahtera">Sejahtera</option>
+          <option value="Menengah">Menengah</option>
+        </select>
+      </div>
+      <div class="flex gap-2 pt-2">
+        <button type="button" id="modal-cancel" class="flex-1 text-xs font-semibold py-2.5 rounded-lg border" style="border-color:var(--clr-line);">Batal</button>
+        <button type="submit" class="flex-1 btn-primary text-xs font-semibold py-2.5 rounded-lg">Simpan Data</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-[3000] bg-[var(--clr-ink)] text-white text-xs font-medium px-4 py-2.5 rounded-full shadow-lg"></div>
+
+<script>
+/* =========================================================================
+   SIG TANI PEKALONGAN — WEB GIS FRONTEND-ONLY (LOCALSTORAGE + GEOJSON I/O)
+   =========================================================================
+   Struktur kode (modular per-blok):
+   1. CONFIG & KONSTANTA
+   2. DATA CONTOH AWAL (fallback jika localStorage kosong)
+   3. STORAGE MODULE (localStorage helpers)
+   4. MAP INIT MODULE (Leaflet + basemap)
+   5. STYLE MODULE (warna polygon per komoditas)
+   6. RENDER MODULE (menggambar semua fitur dari state ke peta)
+   7. CRUD MODULE (create/read/update/delete + sinkronisasi localStorage)
+   8. DRAW EVENTS (Leaflet.Draw handlers)
+   9. DASHBOARD/STATS MODULE
+   10. SIDEBAR "DATA LAHAN" LIST MODULE
+   11. IMPORT / EXPORT MODULE (GeoJSON & CSV)
+   12. UI HELPERS (modal, toast, tabs)
+   13. BOOTSTRAP
+   ========================================================================= */
+
+/* ---------------------------------------------------------------------
+   1. CONFIG & KONSTANTA
+   --------------------------------------------------------------------- */
+const CONFIG = {
+  center: [-7.0333, 109.6167],   // Kabupaten Pekalongan
+  zoom: 12,
+  storageKey: 'sigtani_pekalongan_data_v1'
+};
+
+const KOMODITAS_COLOR = {
+  'Padi':     '#D4A017',
+  'Jagung':   '#E8A33D',
+  'Kopi':     '#6F4E37',
+  'Sayuran':  '#4A7C59'
+};
+
+/* ---------------------------------------------------------------------
+   2. DATA CONTOH AWAL
+   Dipakai hanya jika localStorage benar-benar kosong (first-run / reset).
+   --------------------------------------------------------------------- */
+function getSampleData() {
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: {
+          id: 'sample-1',
+          nama_pemilik: 'Bapak Slamet Riyadi',
+          komoditas: 'Padi',
+          estimasi_panen: 12.5,
+          kategori_ekonomi: 'Sejahtera',
+          luas_ha: null
+        },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[
+            [109.6100, -7.0280], [109.6160, -7.0280],
+            [109.6160, -7.0320], [109.6100, -7.0320],
+            [109.6100, -7.0280]
+          ]]
+        }
+      },
+      {
+        type: 'Feature',
+        properties: {
+          id: 'sample-2',
+          nama_pemilik: 'Ibu Marni Wulandari',
+          komoditas: 'Jagung',
+          estimasi_panen: 6.2,
+          kategori_ekonomi: 'Menengah',
+          luas_ha: null
+        },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[
+            [109.6200, -7.0350], [109.6250, -7.0350],
+            [109.6250, -7.0390], [109.6200, -7.0390],
+            [109.6200, -7.0350]
+          ]]
+        }
+      },
+      {
+        type: 'Feature',
+        properties: {
+          id: 'sample-3',
+          nama_pemilik: 'Bapak Karto Wijaya',
+          komoditas: 'Kopi',
+          estimasi_panen: 2.1,
+          kategori_ekonomi: 'Pra-Sejahtera',
+          luas_ha: null
+        },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[
+            [109.6050, -7.0400], [109.6100, -7.0400],
+            [109.6100, -7.0430], [109.6050, -7.0430],
+            [109.6050, -7.0400]
+          ]]
+        }
+      },
+      {
+        type: 'Feature',
+        properties: {
+          id: 'sample-4',
+          nama_pemilik: 'Ibu Sari Handayani',
+          komoditas: 'Sayuran',
+          estimasi_panen: 4.8,
+          kategori_ekonomi: 'Sejahtera',
+          luas_ha: null
+        },
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[
+            [109.6250, -7.0250], [109.6300, -7.0250],
+            [109.6300, -7.0290], [109.6250, -7.0290],
+            [109.6250, -7.0250]
+          ]]
+        }
+      }
+    ]
+  };
+}
+
+/* ---------------------------------------------------------------------
+   3. STORAGE MODULE
+   Membungkus akses localStorage agar konsisten & aman (try/catch).
+   --------------------------------------------------------------------- */
+const Storage = {
+  load() {
+    try {
+      const raw = localStorage.getItem(CONFIG.storageKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.type === 'FeatureCollection' && Array.isArray(parsed.features)) {
+        return parsed;
+      }
+      return null;
+    } catch (err) {
+      console.error('Gagal membaca localStorage:', err);
+      return null;
+    }
+  },
+  save(featureCollection) {
+    try {
+      localStorage.setItem(CONFIG.storageKey, JSON.stringify(featureCollection));
+      return true;
+    } catch (err) {
+      console.error('Gagal menyimpan ke localStorage:', err);
+      UI.toast('Gagal menyimpan ke localStorage (mungkin penuh).');
+      return false;
+    }
+  },
+  clear() {
+    localStorage.removeItem(CONFIG.storageKey);
+  }
+};
+
+/* ---------------------------------------------------------------------
+   GLOBAL STATE
+   `appData`  : single source of truth (GeoJSON FeatureCollection)
+   `layerMap` : Map<featureId, LeafletLayer> untuk akses cepat layer di peta
+   `map`, `drawnItems` : objek Leaflet
+   `pendingLayer` : layer yang baru digambar & menunggu disimpan lewat modal
+   `editingId` : id fitur yang sedang diedit atributnya (null jika create baru)
+   --------------------------------------------------------------------- */
+let appData = { type: 'FeatureCollection', features: [] };
+let layerMap = new Map();
+let map, drawnItems, drawControl;
+let pendingLayer = null;
+let editingId = null;
+
+/* ---------------------------------------------------------------------
+   4. MAP INIT MODULE
+   --------------------------------------------------------------------- */
+function initMap() {
+  map = L.map('map', { zoomControl: false }).setView(CONFIG.center, CONFIG.zoom);
+  L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+  // Basemap: OpenStreetMap
+  const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '&copy; OpenStreetMap contributors',
+    maxZoom: 19
+  });
+
+  // Basemap: Esri World Imagery (satelit, gratis, tanpa API key)
+  const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Tiles &copy; Esri &mdash; Esri, Maxar, Earthstar Geographics',
+    maxZoom: 19
+  });
+
+  osm.addTo(map);
+
+  L.control.layers(
+    { 'OpenStreetMap': osm, 'Citra Satelit (Esri)': satellite },
+    {},
+    { position: 'topright', collapsed: true }
+  ).addTo(map);
+
+  // FeatureGroup tempat semua polygon lahan disimpan agar bisa di-edit/hapus via Leaflet.Draw
+  drawnItems = new L.FeatureGroup();
+  map.addLayer(drawnItems);
+
+  // Kontrol menggambar (Leaflet.Draw) — hanya polygon yang diaktifkan sesuai kebutuhan
+  drawControl = new L.Control.Draw({
+    position: 'topleft',
+    draw: {
+      polygon: {
+        allowIntersection: false,
+        showArea: true,
+        drawError: { color: '#e11d48', message: 'Garis tidak boleh berpotongan!' },
+        shapeOptions: { color: '#22402F', weight: 2, fillOpacity: 0.35 }
+      },
+      marker: false, circle: false, circlemarker: false, polyline: false, rectangle: false
+    },
+    edit: {
+      featureGroup: drawnItems,
+      remove: false // penghapusan ditangani lewat popup/sidebar kustom (agar sinkron dgn localStorage)
+    }
+  });
+  map.addControl(drawControl);
+
+  bindDrawEvents();
+}
+
+/* ---------------------------------------------------------------------
+   5. STYLE MODULE — mewarnai polygon berdasarkan Jenis Komoditas
+   --------------------------------------------------------------------- */
+function styleForFeature(feature) {
+  const color = KOMODITAS_COLOR[feature?.properties?.komoditas] || '#6b7280';
+  return {
+    color: color,
+    weight: 2,
+    fillColor: color,
+    fillOpacity: 0.4
+  };
+}
+
+/* ---------------------------------------------------------------------
+   6. RENDER MODULE
+   Mengosongkan drawnItems lalu menggambar ulang seluruh `appData.features`.
+   Dipanggil setiap kali state berubah signifikan (load awal, import, reset).
+   --------------------------------------------------------------------- */
+function renderAllLayers() {
+  drawnItems.clearLayers();
+  layerMap.clear();
+
+  appData.features.forEach(feature => {
+    const layer = L.geoJSON(feature, { style: styleForFeature }).getLayers()[0];
+    if (!layer) return;
+    layer.feature = feature; // pastikan referensi feature menempel ke layer
+    attachPopup(layer, feature);
+    drawnItems.addLayer(layer);
+    layerMap.set(feature.properties.id, layer);
+  });
+
+  updateDashboard();
+  renderLahanList();
+}
+
+/* Popup READ + tombol Edit/Hapus (juga dipakai saat klik polygon di peta) */
+function attachPopup(layer, feature) {
+  layer.on('click', () => {
+    layer.bindPopup(buildPopupHTML(feature), { closeButton: true }).openPopup();
+  });
+}
+
+function buildPopupHTML(feature) {
+  const p = feature.properties;
+  const color = KOMODITAS_COLOR[p.komoditas] || '#6b7280';
+  return `
+    <div class="text-sm">
+      <div class="flex items-center gap-2 mb-2">
+        <span style="background:${color}" class="w-2.5 h-2.5 rounded-sm inline-block"></span>
+        <strong class="font-display">${escapeHTML(p.nama_pemilik || '-')}</strong>
+      </div>
+      <table class="text-xs w-full">
+        <tr><td class="text-gray-500 pr-2 py-0.5">Komoditas</td><td class="font-medium py-0.5">${escapeHTML(p.komoditas || '-')}</td></tr>
+        <tr><td class="text-gray-500 pr-2 py-0.5">Luas Lahan</td><td class="font-medium py-0.5">${formatNum(p.luas_ha)} Ha</td></tr>
+        <tr><td class="text-gray-500 pr-2 py-0.5">Est. Panen</td><td class="font-medium py-0.5">${formatNum(p.estimasi_panen)} Ton</td></tr>
+        <tr><td class="text-gray-500 pr-2 py-0.5">Kategori Ekonomi</td><td class="font-medium py-0.5">${escapeHTML(p.kategori_ekonomi || '-')}</td></tr>
+      </table>
+      <div class="flex gap-1.5 mt-3">
+        <button onclick="LahanActions.editAttributes('${p.id}')" class="flex-1 text-[11px] font-semibold py-1.5 rounded-md" style="background:#22402F;color:#fff;">Edit</button>
+        <button onclick="LahanActions.editGeometry('${p.id}')" class="flex-1 text-[11px] font-semibold py-1.5 rounded-md border border-gray-300">Ubah Bentuk</button>
+        <button onclick="LahanActions.remove('${p.id}')" class="flex-1 text-[11px] font-semibold py-1.5 rounded-md bg-red-50 text-red-700 border border-red-200">Hapus</button>
+      </div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------------------
+   7. CRUD MODULE
+   --------------------------------------------------------------------- */
+const LahanActions = {
+
+  // ----- CREATE: dipanggil setelah form modal disubmit untuk fitur baru
+  createFromLayer(layer, properties) {
+    const id = 'lahan-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+    const geojsonGeom = layer.toGeoJSON().geometry;
+
+    // Kalkulasi luas otomatis via Turf.js (m2 -> hektar)
+    const areaM2 = turf.area({ type: 'Feature', properties: {}, geometry: geojsonGeom });
+    const areaHa = +(areaM2 / 10000).toFixed(3);
+
+    const feature = {
+      type: 'Feature',
+      properties: { id, ...properties, luas_ha: areaHa },
+      geometry: geojsonGeom
+    };
+
+    appData.features.push(feature);
+    layer.setStyle(styleForFeature(feature));
+    layer.feature = feature;
+    attachPopup(layer, feature);
+    layerMap.set(id, layer);
+
+    Storage.save(appData);
+    updateDashboard();
+    renderLahanList();
+    UI.toast('Lahan baru berhasil disimpan.');
+  },
+
+  // ----- UPDATE (atribut): buka modal terisi data lama
+  editAttributes(id) {
+    const feature = appData.features.find(f => f.properties.id === id);
+    if (!feature) return;
+    editingId = id;
+    pendingLayer = layerMap.get(id);
+    map.closePopup();
+    UI.openModal('edit', feature.properties);
+  },
+
+  // ----- UPDATE (geometri): aktifkan mode edit bentuk Leaflet.Draw pada 1 layer
+  editGeometry(id) {
+    const layer = layerMap.get(id);
+    if (!layer) return;
+    map.closePopup();
+    UI.toast('Seret titik untuk mengubah bentuk, lalu klik "Selesai Ubah Bentuk".');
+    layer.editing.enable();
+    UI.showFinishEditButton(id);
+  },
+
+  finishGeometryEdit(id) {
+    const layer = layerMap.get(id);
+    const feature = appData.features.find(f => f.properties.id === id);
+    if (!layer || !feature) return;
+    layer.editing.disable();
+
+    // Ambil geometri baru & hitung ulang luas dengan Turf.js
+    const newGeom = layer.toGeoJSON().geometry;
+    const areaM2 = turf.area({ type: 'Feature', properties: {}, geometry: newGeom });
+    feature.geometry = newGeom;
+    feature.properties.luas_ha = +(areaM2 / 10000).toFixed(3);
+    layer.feature = feature;
+
+    Storage.save(appData);
+    updateDashboard();
+    renderLahanList();
+    UI.hideFinishEditButton();
+    UI.toast('Bentuk lahan diperbarui.');
+  },
+
+  // ----- DELETE
+  remove(id) {
+    if (!confirm('Hapus data lahan ini secara permanen dari peta & localStorage?')) return;
+    const layer = layerMap.get(id);
+    if (layer) drawnItems.removeLayer(layer);
+    layerMap.delete(id);
+    appData.features = appData.features.filter(f => f.properties.id !== id);
+
+    Storage.save(appData);
+    updateDashboard();
+    renderLahanList();
+    UI.toast('Data lahan dihapus.');
+  },
+
+  // Menyorot & zoom ke satu lahan dari daftar sidebar
+  focus(id) {
+    const layer = layerMap.get(id);
+    if (!layer) return;
+    map.fitBounds(layer.getBounds(), { maxZoom: 16, padding: [40, 40] });
+    layer.openPopup();
+  }
+};
+
+/* ---------------------------------------------------------------------
+   8. DRAW EVENTS — menjembatani Leaflet.Draw dengan modul CRUD di atas
+   --------------------------------------------------------------------- */
+function bindDrawEvents() {
+  // Saat user selesai menggambar polygon baru
+  map.on(L.Draw.Event.CREATED, (e) => {
+    const layer = e.layer;
+    drawnItems.addLayer(layer);
+    pendingLayer = layer;
+    editingId = null; // null => mode create
+    UI.openModal('create');
+  });
+
+  map.on(L.Draw.Event.DRAWSTART, () => UI.el('draw-hint').classList.remove('hidden'));
+  map.on(L.Draw.Event.DRAWSTOP, () => UI.el('draw-hint').classList.add('hidden'));
+}
+
+/* ---------------------------------------------------------------------
+   9. DASHBOARD / STATS MODULE
+   Menghitung ulang ringkasan setiap kali `appData` berubah.
+   --------------------------------------------------------------------- */
+function updateDashboard() {
+  const features = appData.features;
+  const totalArea = features.reduce((sum, f) => sum + (Number(f.properties.luas_ha) || 0), 0);
+
+  UI.el('stat-total-area').textContent = totalArea.toFixed(2);
+  UI.el('stat-total-count').textContent = features.length;
+
+  // Distribusi per komoditas
+  const komoditasCount = {};
+  features.forEach(f => {
+    const k = f.properties.komoditas || 'Lainnya';
+    komoditasCount[k] = (komoditasCount[k] || 0) + 1;
+  });
+  renderDistribution('stat-komoditas-list', komoditasCount, features.length, KOMODITAS_COLOR);
+
+  // Distribusi per kategori ekonomi
+  const ekonomiCount = {};
+  features.forEach(f => {
+    const k = f.properties.kategori_ekonomi || 'Lainnya';
+    ekonomiCount[k] = (ekonomiCount[k] || 0) + 1;
+  });
+  const ekonomiColors = { 'Pra-Sejahtera': '#B45309', 'Sejahtera': '#2E5240', 'Menengah': '#3B6E8F' };
+  renderDistribution('stat-ekonomi-list', ekonomiCount, features.length, ekonomiColors);
+}
+
+function renderDistribution(containerId, countMap, total, colorMap) {
+  const container = UI.el(containerId);
+  const entries = Object.entries(countMap);
+  if (entries.length === 0) {
+    container.innerHTML = '<p class="text-[11px] text-gray-400 italic">Belum ada data.</p>';
+    return;
+  }
+  container.innerHTML = entries.map(([label, count]) => {
+    const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+    const color = colorMap[label] || '#6b7280';
+    return `
+      <div>
+        <div class="flex justify-between text-[11px] mb-1">
+          <span class="flex items-center gap-1.5"><span class="swatch" style="background:${color}"></span>${escapeHTML(label)}</span>
+          <span class="font-mono text-gray-500">${count} (${pct}%)</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-gray-100 overflow-hidden">
+          <div class="h-full rounded-full" style="width:${pct}%; background:${color};"></div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ---------------------------------------------------------------------
+   10. SIDEBAR "DATA LAHAN" LIST MODULE — akses cepat Update/Delete
+   --------------------------------------------------------------------- */
+function renderLahanList() {
+  const list = UI.el('lahan-list');
+  const empty = UI.el('lahan-empty');
+  if (appData.features.length === 0) {
+    list.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  list.innerHTML = appData.features.map(f => {
+    const p = f.properties;
+    const color = KOMODITAS_COLOR[p.komoditas] || '#6b7280';
+    return `
+      <div class="lahan-card cursor-pointer" onclick="LahanActions.focus('${p.id}')">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-xs font-semibold truncate">${escapeHTML(p.nama_pemilik || '-')}</p>
+            <p class="text-[11px] text-gray-500 flex items-center gap-1 mt-0.5">
+              <span class="swatch" style="background:${color}"></span>${escapeHTML(p.komoditas || '-')} &middot; ${formatNum(p.luas_ha)} Ha
+            </p>
+          </div>
+          <span class="badge shrink-0" style="background:${color}22; color:${color};">${escapeHTML(p.kategori_ekonomi || '-')}</span>
+        </div>
+        <div class="flex gap-1.5 mt-2" onclick="event.stopPropagation()">
+          <button onclick="LahanActions.editAttributes('${p.id}')" class="flex-1 text-[10px] font-semibold py-1 rounded" style="background:#22402F1a; color:#22402F;">Edit</button>
+          <button onclick="LahanActions.remove('${p.id}')" class="flex-1 text-[10px] font-semibold py-1 rounded bg-red-50 text-red-700">Hapus</button>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+/* ---------------------------------------------------------------------
+   11. IMPORT / EXPORT MODULE
+   --------------------------------------------------------------------- */
+const ImportExport = {
+
+  // ----- EKSPOR: FeatureCollection -> file .geojson terunduh otomatis
+  exportGeoJSON() {
+    if (appData.features.length === 0) {
+      UI.toast('Belum ada data untuk diekspor.');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/geo+json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `sigtani-pekalongan-${Date.now()}.geojson`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    UI.toast('File GeoJSON berhasil diunduh.');
+  },
+
+  // ----- IMPOR: routing berdasarkan ekstensi file
+  handleFile(file) {
+    const ext = file.name.split('.').pop().toLowerCase();
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        if (ext === 'geojson' || ext === 'json') {
+          this.importGeoJSONText(e.target.result);
+        } else if (ext === 'csv') {
+          this.importCSVText(e.target.result);
+        } else {
+          UI.toast('Format file tidak didukung.');
+        }
+      } catch (err) {
+        console.error(err);
+        UI.toast('Gagal membaca file: ' + err.message);
+      }
+    };
+    reader.readAsText(file);
+  },
+
+  importGeoJSONText(text) {
+    const parsed = JSON.parse(text);
+    if (parsed.type !== 'FeatureCollection' || !Array.isArray(parsed.features)) {
+      UI.toast('File GeoJSON tidak valid (harus FeatureCollection).');
+      return;
+    }
+    // Pastikan tiap feature punya id unik & properti minimum
+    const cleaned = parsed.features
+      .filter(f => f.geometry && (f.geometry.type === 'Polygon' || f.geometry.type === 'MultiPolygon'))
+      .map(f => normalizeImportedFeature(f));
+
+    mergeOrReplace(cleaned);
+    UI.toast(`${cleaned.length} fitur berhasil diimpor dari GeoJSON.`);
+  },
+
+  // ----- Parser CSV sederhana: kolom "wkt" berisi POLYGON((lng lat, ...))
+  importCSVText(text) {
+    const rows = parseCSV(text);
+    if (rows.length === 0) {
+      UI.toast('File CSV kosong.');
+      return;
+    }
+    const features = [];
+    rows.forEach(row => {
+      const wktKey = Object.keys(row).find(k => k.toLowerCase() === 'wkt' || k.toLowerCase() === 'geometry');
+      if (!wktKey || !row[wktKey]) return;
+      const geometry = wktPolygonToGeoJSON(row[wktKey]);
+      if (!geometry) return;
+
+      const areaM2 = turf.area({ type: 'Feature', properties: {}, geometry });
+      const feature = {
+        type: 'Feature',
+        properties: {
+          id: 'csv-' + Date.now() + '-' + Math.floor(Math.random() * 10000),
+          nama_pemilik: row.nama_pemilik || row.Nama_Pemilik || '-',
+          komoditas: row.komoditas || row.Komoditas || 'Padi',
+          estimasi_panen: Number(row.estimasi_panen || row.Estimasi_Panen || 0),
+          kategori_ekonomi: row.kategori_ekonomi || row.Kategori_Ekonomi || 'Menengah',
+          luas_ha: +(areaM2 / 10000).toFixed(3)
+        },
+        geometry
+      };
+      features.push(feature);
+    });
+
+    if (features.length === 0) {
+      UI.toast('Tidak ditemukan kolom WKT/geometri yang valid pada CSV.');
+      return;
+    }
+    mergeOrReplace(features);
+    UI.toast(`${features.length} fitur berhasil diimpor dari CSV.`);
+  }
+};
+
+// Pastikan feature import punya id, dan hitung ulang luas jika belum ada
+function normalizeImportedFeature(f) {
+  const id = f.properties?.id || ('import-' + Date.now() + '-' + Math.floor(Math.random() * 10000));
+  let luas = f.properties?.luas_ha;
+  if (luas === undefined || luas === null) {
+    const areaM2 = turf.area({ type: 'Feature', properties: {}, geometry: f.geometry });
+    luas = +(areaM2 / 10000).toFixed(3);
+  }
+  return {
+    type: 'Feature',
+    geometry: f.geometry,
+    properties: {
+      id,
+      nama_pemilik: f.properties?.nama_pemilik || '-',
+      komoditas: f.properties?.komoditas || 'Padi',
+      estimasi_panen: Number(f.properties?.estimasi_panen) || 0,
+      kategori_ekonomi: f.properties?.kategori_ekonomi || 'Menengah',
+      luas_ha: luas
+    }
+  };
+}
+
+function mergeOrReplace(newFeatures) {
+  const replace = UI.el('chk-replace').checked;
+  appData.features = replace ? newFeatures : [...appData.features, ...newFeatures];
+  Storage.save(appData);
+  renderAllLayers();
+  if (appData.features.length > 0) {
+    const group = L.geoJSON(appData);
+    if (group.getBounds().isValid()) map.fitBounds(group.getBounds(), { padding: [30, 30] });
+  }
+}
+
+// Parser CSV ringan (mendukung koma sebagai delimiter, tanpa quoting kompleks)
+function parseCSV(text) {
+  const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+  if (lines.length < 2) return [];
+  const headers = lines[0].split(',').map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const values = line.split(',');
+    const row = {};
+    headers.forEach((h, i) => { row[h] = (values[i] || '').trim(); });
+    return row;
+  });
+}
+
+// Konversi string WKT POLYGON menjadi geometry GeoJSON
+function wktPolygonToGeoJSON(wkt) {
+  const match = wkt.match(/\(\((.+)\)\)/);
+  if (!match) return null;
+  const coords = match[1].split(',').map(pair => {
+    const parts = pair.trim().split(/\s+/).map(Number);
+    return [parts[0], parts[1]];
+  });
+  if (coords.length < 3) return null;
+  return { type: 'Polygon', coordinates: [coords] };
+}
+
+/* ---------------------------------------------------------------------
+   12. UI HELPERS — modal, toast, tab switching, format angka
+   --------------------------------------------------------------------- */
+const UI = {
+  el(id) { return document.getElementById(id); },
+
+  openModal(mode, existing = null) {
+    this.el('modal-title').textContent = mode === 'edit' ? 'Ubah Data Atribut Lahan' : 'Data Atribut Lahan Baru';
+    const form = this.el('attribute-form');
+    form.reset();
+
+    if (mode === 'edit' && existing) {
+      this.el('f-nama').value = existing.nama_pemilik || '';
+      this.el('f-komoditas').value = existing.komoditas || 'Padi';
+      this.el('f-panen').value = existing.estimasi_panen ?? '';
+      this.el('f-ekonomi').value = existing.kategori_ekonomi || 'Menengah';
+      this.el('f-luas').value = formatNum(existing.luas_ha) + ' Ha';
+    } else if (pendingLayer) {
+      // Hitung luas langsung dari layer yang baru digambar untuk ditampilkan (read-only) di form
+      const geom = pendingLayer.toGeoJSON().geometry;
+      const areaHa = turf.area({ type: 'Feature', properties: {}, geometry: geom }) / 10000;
+      this.el('f-luas').value = areaHa.toFixed(3) + ' Ha';
+    }
+
+    this.el('modal-overlay').classList.remove('hidden');
+  },
+
+  closeModal() {
+    this.el('modal-overlay').classList.add('hidden');
+    // Jika modal ditutup tanpa submit saat CREATE, hapus layer sementara dari peta
+    if (editingId === null && pendingLayer && !appData.features.some(f => layerMap.get(f.properties.id) === pendingLayer)) {
+      drawnItems.removeLayer(pendingLayer);
+    }
+    pendingLayer = null;
+    editingId = null;
+  },
+
+  toast(msg) {
+    const t = this.el('toast');
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    clearTimeout(this._toastTimer);
+    this._toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+  },
+
+  switchTab(name) {
+    ['dashboard', 'data', 'io'].forEach(t => {
+      this.el('tab-' + t).classList.toggle('hidden', t !== name);
+    });
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.tab === name);
+    });
+  },
+
+  // Tombol mengambang "Selesai Ubah Bentuk" saat mode edit geometry aktif
+  showFinishEditButton(id) {
+    this.hideFinishEditButton();
+    const btn = document.createElement('button');
+    btn.id = 'btn-finish-edit';
+    btn.textContent = 'Selesai Ubah Bentuk';
+    btn.className = 'absolute top-3 left-1/2 -translate-x-1/2 z-[900] btn-primary text-xs font-semibold px-4 py-2 rounded-full shadow-lg';
+    btn.onclick = () => LahanActions.finishGeometryEdit(id);
+    document.querySelector('main').appendChild(btn);
+  },
+  hideFinishEditButton() {
+    const btn = this.el('btn-finish-edit');
+    if (btn) btn.remove();
+  }
+};
+
+function formatNum(n) {
+  if (n === null || n === undefined || isNaN(n)) return '0.00';
+  return Number(n).toFixed(2);
+}
+function escapeHTML(str) {
+  const div = document.createElement('div');
+  div.textContent = str ?? '';
+  return div.innerHTML;
+}
+
+/* ---------------------------------------------------------------------
+   EVENT BINDINGS
+   --------------------------------------------------------------------- */
+function bindUIEvents() {
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => UI.switchTab(btn.dataset.tab));
+  });
+
+  UI.el('modal-close').addEventListener('click', UI.closeModal.bind(UI));
+  UI.el('modal-cancel').addEventListener('click', UI.closeModal.bind(UI));
+
+  UI.el('attribute-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const properties = {
+      nama_pemilik: UI.el('f-nama').value.trim(),
+      komoditas: UI.el('f-komoditas').value,
+      estimasi_panen: Number(UI.el('f-panen').value),
+      kategori_ekonomi: UI.el('f-ekonomi').value
+    };
+
+    if (editingId) {
+      // UPDATE atribut fitur yang sudah ada
+      const feature = appData.features.find(f => f.properties.id === editingId);
+      feature.properties = { ...feature.properties, ...properties };
+      const layer = layerMap.get(editingId);
+      layer.setStyle(styleForFeature(feature));
+      layer.feature = feature;
+      Storage.save(appData);
+      updateDashboard();
+      renderLahanList();
+      UI.toast('Data atribut diperbarui.');
+    } else if (pendingLayer) {
+      // CREATE fitur baru dari layer yang baru digambar
+      LahanActions.createFromLayer(pendingLayer, properties);
+    }
+
+    UI.el('modal-overlay').classList.add('hidden');
+    pendingLayer = null;
+    editingId = null;
+  });
+
+  UI.el('btn-export').addEventListener('click', () => ImportExport.exportGeoJSON());
+
+  UI.el('file-input').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (file) ImportExport.handleFile(file);
+    e.target.value = '';
+  });
+
+  UI.el('btn-reset').addEventListener('click', () => {
+    if (!confirm('Semua data lahan akan dihapus dan diganti dengan data contoh. Lanjutkan?')) return;
+    Storage.clear();
+    appData = getSampleData();
+    Storage.save(appData);
+    renderAllLayers();
+    UI.toast('Data direset ke contoh awal.');
+  });
+
+  // Sidebar toggle untuk layar kecil
+  UI.el('btn-toggle-sidebar').addEventListener('click', () => {
+    UI.el('sidebar').classList.toggle('hidden');
+  });
+}
+
+/* ---------------------------------------------------------------------
+   13. BOOTSTRAP
+   --------------------------------------------------------------------- */
+function bootstrap() {
+  initMap();
+  bindUIEvents();
+
+  // Muat data: localStorage lebih diutamakan, fallback ke contoh
+  const stored = Storage.load();
+  if (stored && stored.features.length > 0) {
+    appData = stored;
+  } else {
+    appData = getSampleData();
+    // Hitung luas awal via Turf.js untuk data contoh
+    appData.features.forEach(f => {
+      const areaM2 = turf.area({ type: 'Feature', properties: {}, geometry: f.geometry });
+      f.properties.luas_ha = +(areaM2 / 10000).toFixed(3);
+    });
+    Storage.save(appData);
+  }
+
+  renderAllLayers();
+}
+
+document.addEventListener('DOMContentLoaded', bootstrap);
+</script>
+</body>
+</html>
