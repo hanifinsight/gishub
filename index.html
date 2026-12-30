@@ -173,7 +173,7 @@ const CoordinateSearch=L.Control.extend({options:{position:'topleft'},onAdd:func
 // Ini menghindari pemanggilan export pada ArcGIS cached MapServer yang dapat gagal/blank.
 // Basemap hybrid: citra satelit Esri + label jalan/tempat Esri.
 // Tile dibuat melalui export dinamis dalam EPSG:32749 agar cocok dengan CRS peta UTM.
-function arcgisUtmLayer(serviceUrl,attribution,transparent=false){
+function arcgisUtmLayer(serviceUrl,attribution,transparent=false,imageFormat=null){
  const Grid=L.GridLayer.extend({
   createTile:function(coords,done){
    const tile=document.createElement('img');tile.alt='';tile.setAttribute('role','presentation');
@@ -184,7 +184,7 @@ function arcgisUtmLayer(serviceUrl,attribution,transparent=false){
    const bbox=[Math.min(nw.lng,se.lng),Math.min(nw.lat,se.lat),Math.max(nw.lng,se.lng),Math.max(nw.lat,se.lat)].join(',');
    const params=new URLSearchParams({
     bbox:bbox,bboxSR:'4326',imageSR:'4326',
-    size:size.x+','+size.y,format:transparent?'png32':'jpg',transparent:String(transparent),
+    size:size.x+','+size.y,format:imageFormat||(transparent?'png32':'jpg'),transparent:String(transparent),
     f:'image',dpi:'96'
    });
    tile.onload=()=>done(null,tile);
@@ -200,8 +200,8 @@ const arcgisRoot='https://server.arcgisonline.com/ArcGIS/rest/services/';
 const roadLayer=arcgisUtmLayer(arcgisRoot+'World_Street_Map/MapServer','© Esri, HERE, Garmin, OpenStreetMap contributors');
 const satelliteLayer=arcgisUtmLayer(arcgisRoot+'World_Imagery/MapServer','Imagery © Esri');
 const hybridLabels=arcgisUtmLayer(arcgisRoot+'Reference/World_Boundaries_and_Places/MapServer','Labels © Esri',true);
-const terrainLayer=arcgisUtmLayer(arcgisRoot+'World_Terrain_Base/MapServer','Terrain © Esri');
-const hillshadeLayer=arcgisUtmLayer(arcgisRoot+'World_Hillshade/MapServer','Hillshade © Esri');
+const terrainLayer=arcgisUtmLayer(arcgisRoot+'World_Terrain_Base/MapServer','Terrain © Esri',false,'png32');
+const hillshadeLayer=arcgisUtmLayer(arcgisRoot+'World_Hillshade/MapServer','Hillshade © Esri',false,'png32');
 const hybridLayer=L.layerGroup([satelliteLayer,hybridLabels]);
 hybridLayer.addTo(map);
 const layerControl=L.control.layers({
