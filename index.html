@@ -214,8 +214,8 @@ const layerControl=L.control.layers({
 layerControl.getContainer().title='Pilih tampilan peta';
 const drawnItems=new L.FeatureGroup().addTo(map);let drawControl=null;
 let adminLayer=null,adminFeatures=[];
-const adminStyle={color:'#176b45',weight:1.8,opacity:.95,fillColor:'#f4c542',fillOpacity:.16};
-const adminHighlight={color:'#124b32',weight:3,opacity:1,fillColor:'#f4c542',fillOpacity:.42};
+const adminStyle={color:'#c49a13',weight:2,opacity:1,fillColor:'#f4c542',fillOpacity:.42};
+const adminHighlight={color:'#8a6500',weight:3,opacity:1,fillColor:'#ffd84d',fillOpacity:.72};
 function showAdminInfo(p){
  const el=$('adminSelectedInfo');
  el.innerHTML='<b>'+String(p.kecamatan||'Kecamatan')+'</b><div>Kode wilayah: '+String(p.kode_k||'—')+'</div><div>Jumlah desa: '+String(p.jml_desa??'—')+'</div>';
