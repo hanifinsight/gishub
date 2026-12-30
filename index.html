@@ -25,6 +25,7 @@
 .spatial-workspace{grid-template-columns:minmax(0,1fr) 270px;gap:15px}
 .spatial-workspace #spatialMapDock>.panel{padding:16px;background:linear-gradient(180deg,#fff 0%,#fbfdf9 100%);border-color:#dce8d8;box-shadow:0 12px 34px #183f2b0c}
 .spatial-workspace #map{height:clamp(480px,66vh,740px);border:1px solid #dce6d8;border-radius:12px;background:#e8eee5}
+.leaflet-control-ratio{background:rgba(255,255,255,.94);border:2px solid rgba(0,0,0,.18);border-top:0;padding:2px 7px;color:#263b31;font:600 11px/1.4 Arial,sans-serif;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.18)}
 .maphead{align-items:center;margin-bottom:13px}
 .map-title-wrap{display:grid;gap:3px}
 .map-kicker{font-size:9px;letter-spacing:.14em;font-weight:850;color:#8b9a83}
@@ -136,9 +137,25 @@ const $=id=>document.getElementById(id);let mode='kml-shp',selected=null,geojson
 const UTM49S_DEF='+proj=utm +zone=49 +south +datum=WGS84 +units=m +no_defs';
 const UTM49S_RESOLUTIONS=Array.from({length:17},(_,z)=>8192/Math.pow(2,z));
 const UTM49S_CRS=new L.Proj.CRS('EPSG:32749',UTM49S_DEF,{origin:[166021.4431,10000000],resolutions:UTM49S_RESOLUTIONS});
-const map=L.map('map',{crs:UTM49S_CRS,zoomControl:false,minZoom:0,maxZoom:16,zoomSnap:1,zoomDelta:1,worldCopyJump:false}).setView([-7.02676,109.58065],13);L.control.scale({position:'bottomleft',metric:true,imperial:false,maxWidth:150}).addTo(map);L.control.zoom({position:'bottomleft'}).addTo(map);let userLocationMarker=null,userLocationAccuracy=null;const LocateControl=L.Control.extend({options:{position:'bottomright'},onAdd:function(){const box=L.DomUtil.create('div','leaflet-bar leaflet-control leaflet-control-locate');const btn=L.DomUtil.create('a','',box);btn.href='#';btn.title='Tampilkan lokasi terkini';btn.setAttribute('role','button');btn.setAttribute('aria-label','Tampilkan lokasi terkini');btn.innerHTML='⌖';L.DomEvent.disableClickPropagation(box);L.DomEvent.on(btn,'click',function(e){L.DomEvent.preventDefault(e);if(!navigator.geolocation){alert('Browser ini tidak mendukung fitur lokasi.');return;}btn.setAttribute('aria-busy','true');navigator.geolocation.getCurrentPosition(function(pos){btn.removeAttribute('aria-busy');const latlng=[pos.coords.latitude,pos.coords.longitude],accuracy=pos.coords.accuracy||0;map.setView(latlng,Math.max(map.getZoom(),16));if(userLocationMarker)map.removeLayer(userLocationMarker);if(userLocationAccuracy)map.removeLayer(userLocationAccuracy);userLocationAccuracy=L.circle(latlng,{radius:accuracy,color:'#2877a8',weight:1,fillColor:'#2877a8',fillOpacity:.12}).addTo(map);userLocationMarker=L.circleMarker(latlng,{radius:8,color:'#fff',weight:3,fillColor:'#2877a8',fillOpacity:1}).addTo(map).bindPopup('Lokasi Anda<br>Akurasi sekitar '+Math.round(accuracy)+' meter').openPopup();},function(err){btn.removeAttribute('aria-busy');const msg={1:'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di browser.',2:'Lokasi tidak dapat ditemukan. Periksa GPS atau koneksi perangkat.',3:'Permintaan lokasi terlalu lama. Silakan coba lagi.'};alert(msg[err.code]||'Tidak dapat mengambil lokasi terkini.');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});});return box;}});map.addControl(new LocateControl());
+const map=L.map('map',{crs:UTM49S_CRS,zoomControl:false,minZoom:0,maxZoom:16,zoomSnap:0.1,zoomDelta:0.5,worldCopyJump:false}).setView([-7.02676,109.58065],12.6);
+const RatioScale=L.Control.extend({
+ options:{position:'bottomleft'},
+ onAdd:function(){
+  const el=L.DomUtil.create('div','leaflet-control-scale leaflet-control-ratio');
+  el.setAttribute('aria-label','Skala peta');
+  const update=()=>{
+   const resolution=8192/Math.pow(2,map.getZoom());
+   const denominator=resolution/0.0002645833333333;
+   const rounded=Math.round(denominator/10)*10;
+   el.textContent='1 : '+rounded.toLocaleString('id-ID');
+  };
+  map.on('zoomend',update);update();return el;
+ }
+});
+map.addControl(new RatioScale());
+L.control.zoom({position:'bottomleft'}).addTo(map);let userLocationMarker=null,userLocationAccuracy=null;const LocateControl=L.Control.extend({options:{position:'bottomright'},onAdd:function(){const box=L.DomUtil.create('div','leaflet-bar leaflet-control leaflet-control-locate');const btn=L.DomUtil.create('a','',box);btn.href='#';btn.title='Tampilkan lokasi terkini';btn.setAttribute('role','button');btn.setAttribute('aria-label','Tampilkan lokasi terkini');btn.innerHTML='⌖';L.DomEvent.disableClickPropagation(box);L.DomEvent.on(btn,'click',function(e){L.DomEvent.preventDefault(e);if(!navigator.geolocation){alert('Browser ini tidak mendukung fitur lokasi.');return;}btn.setAttribute('aria-busy','true');navigator.geolocation.getCurrentPosition(function(pos){btn.removeAttribute('aria-busy');const latlng=[pos.coords.latitude,pos.coords.longitude],accuracy=pos.coords.accuracy||0;map.setView(latlng,Math.max(map.getZoom(),16));if(userLocationMarker)map.removeLayer(userLocationMarker);if(userLocationAccuracy)map.removeLayer(userLocationAccuracy);userLocationAccuracy=L.circle(latlng,{radius:accuracy,color:'#2877a8',weight:1,fillColor:'#2877a8',fillOpacity:.12}).addTo(map);userLocationMarker=L.circleMarker(latlng,{radius:8,color:'#fff',weight:3,fillColor:'#2877a8',fillOpacity:1}).addTo(map).bindPopup('Lokasi Anda<br>Akurasi sekitar '+Math.round(accuracy)+' meter').openPopup();},function(err){btn.removeAttribute('aria-busy');const msg={1:'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di browser.',2:'Lokasi tidak dapat ditemukan. Periksa GPS atau koneksi perangkat.',3:'Permintaan lokasi terlalu lama. Silakan coba lagi.'};alert(msg[err.code]||'Tidak dapat mengambil lokasi terkini.');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});});return box;}});map.addControl(new LocateControl());
 // Leaflet 2D: gunakan zoom dekat sebagai padanan tampilan awal sekitar 200 m.
-const initialMapView={center:[-7.02676,109.58065],zoom:13};
+const initialMapView={center:[-7.02676,109.58065],zoom:12.6};
 $('mapReset').addEventListener('click',()=>map.setView(initialMapView.center,initialMapView.zoom,{animate:true}));
 $('mapFullscreen').addEventListener('click',async()=>{const target=mapPanel;if(!document.fullscreenElement){try{await target.requestFullscreen();$('mapFullscreen').innerHTML='⤢ <span>Keluar layar penuh</span>';}catch(err){console.warn('Fullscreen tidak tersedia:',err);}}else{await document.exitFullscreen();}});
 document.addEventListener('fullscreenchange',()=>{$('mapFullscreen').innerHTML=document.fullscreenElement?'⤢ <span>Keluar layar penuh</span>':'⛶ <span>Layar penuh</span>';setTimeout(()=>map.invalidateSize(),120);});
