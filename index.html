@@ -63,15 +63,15 @@
   <div class="spatial-metrics">
     <article><span class="metric-symbol">⌖</span><div><small>AREA KERJA</small><strong>Kabupaten Pekalongan</strong><em>Jawa Tengah, Indonesia</em></div></article>
     <article><span class="metric-symbol yellow-metric">▱</span><div><small>REFERENSI PETA</small><strong>UTM Zona 49S</strong><em>EPSG:32749 · WGS 84</em></div></article>
-    <article><span class="metric-symbol">◫</span><div><small>LAYER TEMATIK</small><strong>Administrasi & LPPB</strong><em>Layer LPPB tersedia melalui AISITARU</em></div></article>
+    <article><span class="metric-symbol">◫</span><div><small>LAYER TEMATIK</small><strong>Administrasi wilayah</strong><em>Fokus pengembangan batas kecamatan dan desa</em></div></article>
   </div>
   <div class="spatial-workspace">
     <div id="spatialMapDock"></div>
     <aside class="spatial-sidebar">
       <section class="spatial-side-card">
         <div class="side-title"><span class="side-icon">▤</span><div><strong>Layer & data</strong><small>Kelola informasi peta</small></div></div>
-        <button class="layer-action" id="toggleLppb" type="button"><span class="layer-dot"></span><span><b>LP2B / LPPB</b><small>Data tematik dari AISITARU</small></span><span class="layer-toggle" id="lppbToggleText">Tampilkan</span></button>
-        <p class="side-hint">Gunakan tombol layer pada peta untuk mengganti tampilan jalan, satelit, atau hybrid.</p>
+        <div class="layer-action" style="cursor:default"><span class="layer-dot" style="background:#d3a928;box-shadow:0 0 0 3px #d3a92820"></span><span><b>Batas administrasi</b><small>Kecamatan dan desa · TopoJSON</small></span><span class="layer-toggle" style="color:#9a7b20">Prioritas</span></div>
+        <p class="side-hint">Tahap ini difokuskan pada integrasi TopoJSON administrasi Kabupaten Pekalongan. Basemap dapat diganti melalui kontrol layer di peta.</p>
       </section>
       <section class="spatial-side-card">
         <div class="side-title"><span class="side-icon yellow-side-icon">⌁</span><div><strong>Alat geospasial</strong><small>Akses cepat pekerjaan</small></div></div>
@@ -169,7 +169,11 @@ const arcgisRoot='https://server.arcgisonline.com/ArcGIS/rest/services/';
 const roadLayer=arcgisUtmLayer(arcgisRoot+'World_Street_Map/MapServer','© Esri, HERE, Garmin, OpenStreetMap contributors');
 const satelliteLayer=arcgisUtmLayer(arcgisRoot+'World_Imagery/MapServer','Imagery © Esri');
 const hybridLabels=arcgisUtmLayer(arcgisRoot+'Reference/World_Boundaries_and_Places/MapServer','Labels © Esri');
-const hybridLayer=L.layerGroup([satelliteLayer,hybridLabels]);roadLayer.addTo(map);const lppbLayer=L.geoJSON(null,{style:{color:'#16834a',weight:2.2,opacity:.95,fillColor:'#38a96b',fillOpacity:.24},onEachFeature:(feature,lyr)=>{const p=feature.properties||{};const rows=Object.entries(p).filter(([k,v])=>v!==null&&v!==undefined&&String(v).trim()!=='').slice(0,30);const html=rows.length?'<div style="max-height:220px;overflow:auto"><b>Informasi LPPB</b><table style="border-collapse:collapse;font-size:12px;margin-top:6px">'+rows.map(([k,v])=>'<tr><td style="padding:3px 8px 3px 0;color:#6c7d89">'+esc(k)+'</td><td style="padding:3px 0">'+esc(v)+'</td></tr>').join('')+'</table></div>':'Informasi atribut tidak tersedia.';lyr.bindPopup(html);}});let lppbLoaded=false,lppbLoading=false;const LPPB_URL='https://aisitaru.pekalongankab.go.id/peta/krb_lppb?kode=lppb';const layerControl=L.control.layers({'Jalan':roadLayer,'Satelit':satelliteLayer,'Hybrid (Satelit + label)':hybridLayer},{'LPPB Kabupaten Pekalongan':lppbLayer},{collapsed:true,position:'topright'}).addTo(map);layerControl.getContainer().title='Pilih tampilan peta dan layer data';map.on('overlayadd',e=>{if(e.layer===lppbLayer)loadLPPB()});async function loadLPPB(){if(lppbLoaded||lppbLoading)return;lppbLoading=true;try{if(!window.topojson)throw new Error('Pustaka TopoJSON belum termuat. Periksa koneksi internet lalu muat ulang.');const response=await fetch(LPPB_URL,{method:'GET',headers:{'Accept':'application/json'},mode:'cors',cache:'no-store'});if(!response.ok)throw new Error('Server AISITARU merespons HTTP '+response.status+'.');const data=await response.json();let fc;if(data.type==='Topology'){const keys=Object.keys(data.objects||{});if(!keys.length)throw new Error('Objek TopoJSON tidak ditemukan.');const preferred=keys.find(k=>/lppb/i.test(k))||keys[0];fc=topojson.feature(data,data.objects[preferred]);if(fc.type==='Feature')fc={type:'FeatureCollection',features:[fc]};}else if(data.type==='FeatureCollection')fc=data;else if(data.type==='Feature')fc={type:'FeatureCollection',features:[data]};else throw new Error('Format data AISITARU bukan TopoJSON atau GeoJSON yang dikenali.');if(!fc.features||!fc.features.length)throw new Error('Data LPPB tidak memiliki fitur polygon.');lppbLayer.addData(fc);lppbLoaded=true;const b=lppbLayer.getBounds();if(b.isValid())map.fitBounds(b.pad(.08));$('featureCount').textContent=fc.features.length.toLocaleString('id-ID')+' fitur LPPB';}catch(err){console.error('Gagal memuat LPPB:',err);if(map.hasLayer(lppbLayer))map.removeLayer(lppbLayer);const inputs=layerControl.getContainer().querySelectorAll('input');inputs.forEach(input=>{if(input.checked&&input.nextSibling&&input.nextSibling.textContent.includes('LPPB'))input.checked=false});alert('LPPB belum dapat dimuat. '+(err.message||'Periksa koneksi atau akses server AISITARU.')+' Jika muncul pesan CORS, endpoint AISITARU perlu mengizinkan akses dari GISHub atau disediakan proxy.');}finally{lppbLoading=false;}}const drawnItems=new L.FeatureGroup().addTo(map);let drawControl=null;
+const hybridLayer=L.layerGroup([satelliteLayer,hybridLabels]);
+roadLayer.addTo(map);
+const layerControl=L.control.layers({'Jalan':roadLayer,'Satelit':satelliteLayer,'Hybrid (Satelit + label)':hybridLayer},{},{collapsed:true,position:'topright'}).addTo(map);
+layerControl.getContainer().title='Pilih tampilan basemap';
+const drawnItems=new L.FeatureGroup().addTo(map);let drawControl=null;
 function setStatus(msg,type=''){const el=$('status');el.textContent=msg;el.className='status '+type}
 function setMode(next){
  mode=next;document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));
@@ -224,7 +228,6 @@ $('saveDrawnTM3').onclick=async()=>{const data=drawnGeoJSON();if(!data.features.
 $('clearDrawn').onclick=()=>{drawnItems.clearLayers();$('saveDrawn').disabled=true;$('saveDrawnTM3').disabled=true;$('drawStatus').textContent='Gambar polygon telah dihapus.';$('featureCount').textContent='Belum ada data'};
 document.querySelectorAll('.main-tab').forEach(b=>b.addEventListener('click',()=>setSection(b.dataset.section)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setSection(b.dataset.go)));
-$('toggleLppb').addEventListener('click',()=>{if(map.hasLayer(lppbLayer)){map.removeLayer(lppbLayer);$('lppbToggleText').textContent='Tampilkan'}else{map.addLayer(lppbLayer);$('lppbToggleText').textContent='Sembunyikan'}});
 document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 $('file').addEventListener('change',e=>{selected=e.target.files[0]||null;$('convert').disabled=!selected;$('result').innerHTML='';setStatus(selected?'Berkas dipilih: '+selected.name:'Pilih berkas terlebih dahulu.')});
 function preview(data){geojson=data;if(layer)map.removeLayer(layer);layer=L.geoJSON(data,{style:{color:'#2877a8',weight:2,fillOpacity:.18},pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:6,color:'#2877a8',fillOpacity:.8})}).addTo(map);try{map.fitBounds(layer.getBounds().pad(.12))}catch(e){}const n=(data.features||[]).length;$('featureCount').textContent=n+' fitur'}
