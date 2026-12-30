@@ -139,7 +139,7 @@ const $=id=>document.getElementById(id);let mode='kml-shp',selected=null,geojson
 const UTM49S_DEF='+proj=utm +zone=49 +south +datum=WGS84 +units=m +no_defs';
 const UTM49S_RESOLUTIONS=Array.from({length:17},(_,z)=>8192/Math.pow(2,z));
 const UTM49S_CRS=new L.Proj.CRS('EPSG:32749',UTM49S_DEF,{origin:[166021.4431,10000000],resolutions:UTM49S_RESOLUTIONS});
-const map=L.map('map',{crs:UTM49S_CRS,zoomControl:false,minZoom:0,maxZoom:16,zoomSnap:0.1,zoomDelta:0.5,worldCopyJump:false}).setView([-7.02676,109.58065],12.6);
+const map=L.map('map',{crs:UTM49S_CRS,zoomControl:false,minZoom:0,maxZoom:16,zoomSnap:0.1,zoomDelta:0.5,worldCopyJump:false}).setView([-7.02676,109.58065],Math.log2(8192/(500000*0.0002645833333333)));
 const RatioScale=L.Control.extend({
  options:{position:'bottomleft'},
  onAdd:function(){
@@ -157,7 +157,9 @@ const RatioScale=L.Control.extend({
 map.addControl(new RatioScale());
 L.control.zoom({position:'bottomleft'}).addTo(map);let userLocationMarker=null,userLocationAccuracy=null;const LocateControl=L.Control.extend({options:{position:'bottomright'},onAdd:function(){const box=L.DomUtil.create('div','leaflet-bar leaflet-control leaflet-control-locate');const btn=L.DomUtil.create('a','',box);btn.href='#';btn.title='Tampilkan lokasi terkini';btn.setAttribute('role','button');btn.setAttribute('aria-label','Tampilkan lokasi terkini');btn.innerHTML='⌖';L.DomEvent.disableClickPropagation(box);L.DomEvent.on(btn,'click',function(e){L.DomEvent.preventDefault(e);if(!navigator.geolocation){alert('Browser ini tidak mendukung fitur lokasi.');return;}btn.setAttribute('aria-busy','true');navigator.geolocation.getCurrentPosition(function(pos){btn.removeAttribute('aria-busy');const latlng=[pos.coords.latitude,pos.coords.longitude],accuracy=pos.coords.accuracy||0;map.setView(latlng,Math.max(map.getZoom(),16));if(userLocationMarker)map.removeLayer(userLocationMarker);if(userLocationAccuracy)map.removeLayer(userLocationAccuracy);userLocationAccuracy=L.circle(latlng,{radius:accuracy,color:'#2877a8',weight:1,fillColor:'#2877a8',fillOpacity:.12}).addTo(map);userLocationMarker=L.circleMarker(latlng,{radius:8,color:'#fff',weight:3,fillColor:'#2877a8',fillOpacity:1}).addTo(map).bindPopup('Lokasi Anda<br>Akurasi sekitar '+Math.round(accuracy)+' meter').openPopup();},function(err){btn.removeAttribute('aria-busy');const msg={1:'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di browser.',2:'Lokasi tidak dapat ditemukan. Periksa GPS atau koneksi perangkat.',3:'Permintaan lokasi terlalu lama. Silakan coba lagi.'};alert(msg[err.code]||'Tidak dapat mengambil lokasi terkini.');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});});return box;}});map.addControl(new LocateControl());
 // Leaflet 2D: gunakan zoom dekat sebagai padanan tampilan awal sekitar 200 m.
-const initialMapView={center:[-7.02676,109.58065],zoom:12.6};
+const INITIAL_SCALE_DENOMINATOR=500000;
+const INITIAL_MAP_ZOOM=Math.log2(8192/(INITIAL_SCALE_DENOMINATOR*0.0002645833333333));
+const initialMapView={center:[-7.02676,109.58065],zoom:INITIAL_MAP_ZOOM};
 $('mapReset').addEventListener('click',()=>map.setView(initialMapView.center,initialMapView.zoom,{animate:true}));
 $('mapFullscreen').addEventListener('click',async()=>{const target=mapPanel;if(!document.fullscreenElement){try{await target.requestFullscreen();$('mapFullscreen').innerHTML='⤢ <span>Keluar layar penuh</span>';}catch(err){console.warn('Fullscreen tidak tersedia:',err);}}else{await document.exitFullscreen();}});
 document.addEventListener('fullscreenchange',()=>{$('mapFullscreen').innerHTML=document.fullscreenElement?'⤢ <span>Keluar layar penuh</span>':'⛶ <span>Layar penuh</span>';setTimeout(()=>map.invalidateSize(),120);});
@@ -255,7 +257,9 @@ async function loadAdminLayer(){
   $('adminDistrictCount').textContent=adminFeatures.length;
   $('adminVillageCount').textContent=adminFeatures.reduce((n,f)=>n+Number(f.properties?.jml_desa||0),0);
   msg.textContent='Batas administrasi kecamatan berhasil dimuat. Klik poligon untuk melihat detail.';
-  // Pertahankan zoom awal; layer administrasi tidak memaksa peta melakukan zoom-out.
+  // Tampilan pertama: seluruh administrasi kecamatan pada skala 1:500.000.
+  const adminBounds=adminLayer.getBounds();
+  if(adminBounds.isValid())map.setView(adminBounds.getCenter(),INITIAL_MAP_ZOOM,{animate:false});
  }catch(err){
   console.error('Layer administrasi:',err);
   $('adminDistrictCount').textContent='—';$('adminVillageCount').textContent='—';
