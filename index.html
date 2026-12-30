@@ -17,6 +17,10 @@
 @media(max-width:760px){.spatial-heading{align-items:flex-start;flex-direction:column}.spatial-metrics{grid-template-columns:1fr}.spatial-workspace{grid-template-columns:1fr}.spatial-workspace #map{height:420px}.spatial-sidebar{grid-template-columns:1fr 1fr}.coordinate-card{grid-column:1/-1}.top{background:#145638}}
 @media(max-width:480px){.spatial-sidebar{grid-template-columns:1fr}.coordinate-card{grid-column:auto}.spatial-heading h2{font-size:22px}.spatial-workspace #map{height:380px}.spatial-metrics article{padding:11px 12px}}
 
+/* Fokus peta: sembunyikan tiga kartu ringkasan di atas kanvas. */
+.spatial-metrics{display:none!important}
+.spatial-dashboard{gap:14px}
+.spatial-heading{margin-bottom:0}
 /* Map workspace refinement */
 .spatial-workspace{grid-template-columns:minmax(0,1fr) 270px;gap:15px}
 .spatial-workspace #spatialMapDock>.panel{padding:16px;background:linear-gradient(180deg,#fff 0%,#fbfdf9 100%);border-color:#dce8d8;box-shadow:0 12px 34px #183f2b0c}
@@ -144,34 +148,23 @@ L.marker(tuguKajenLatLng).addTo(map).bindPopup('<b>Titik Nol Kilometer Kajen</b>
 
 let coordinateSearchMarker=null;
 const CoordinateSearch=L.Control.extend({options:{position:'topleft'},onAdd:function(){const box=L.DomUtil.create('div','leaflet-control-coordinate-search');box.innerHTML='<input type="text" aria-label="Koordinat lintang dan bujur" placeholder="Cari koordinat: -6.889, 109.675"><button type="button">Cari</button><div class="coord-search-error" role="status"></div>';const input=box.querySelector('input'),button=box.querySelector('button'),error=box.querySelector('.coord-search-error');const run=()=>{const raw=input.value.trim();const parts=raw.split(/[;,\\s]+/).filter(Boolean);if(parts.length!==2){error.textContent='Masukkan lintang, bujur. Contoh: -6.889, 109.675';error.style.display='block';return;}const lat=Number(parts[0]),lon=Number(parts[1]);if(!Number.isFinite(lat)||!Number.isFinite(lon)||lat < -90||lat > 90||lon < -180||lon > 180){error.textContent='Koordinat tidak valid. Lintang -90 s.d. 90, bujur -180 s.d. 180.';error.style.display='block';return;}error.style.display='none';const ll=[lat,lon];map.setView(ll,Math.max(map.getZoom(),16));if(coordinateSearchMarker)map.removeLayer(coordinateSearchMarker);coordinateSearchMarker=L.marker(ll).addTo(map).bindPopup('<b>Koordinat ditemukan</b><br>Lintang: '+lat.toFixed(6)+'<br>Bujur: '+lon.toFixed(6)).openPopup();};button.addEventListener('click',run);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();run();}});L.DomEvent.disableClickPropagation(box);return box;}});map.addControl(new CoordinateSearch());
-// Render layanan ArcGIS secara dinamis pada EPSG:32749. Tile XYZ 3857 biasa tidak kompatibel dengan CRS UTM.
-function arcgisUtmLayer(serviceUrl,attribution){
- const Grid=L.GridLayer.extend({
-  createTile:function(coords,done){
-   const tile=document.createElement('img');tile.alt='';tile.setAttribute('role','presentation');
-   const size=this.getTileSize(),z=coords.z;
-   const p1=UTM49S_CRS.project(map.unproject(L.point(coords.x*size.x,coords.y*size.y),z));
-   const p2=UTM49S_CRS.project(map.unproject(L.point((coords.x+1)*size.x,(coords.y+1)*size.y),z));
-   const bbox=[Math.min(p1.x,p2.x),Math.min(p1.y,p2.y),Math.max(p1.x,p2.x),Math.max(p1.y,p2.y)].join(',');
-   const params=new URLSearchParams({bbox,bboxSR:'32749',imageSR:'32749',size:size.x+','+size.y,format:'jpg',transparent:'false',f:'image',dpi:'96'});
-   const controller=new AbortController();tile._abort=()=>controller.abort();
-   fetch(serviceUrl+'/export?'+params.toString(),{mode:'cors',signal:controller.signal})
-    .then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.blob()})
-    .then(blob=>{const url=URL.createObjectURL(blob);tile.onload=()=>{URL.revokeObjectURL(url);done(null,tile)};tile.onerror=()=>{URL.revokeObjectURL(url);done(new Error('Gagal menampilkan tile'),tile)};tile.src=url;})
-    .catch(err=>{if(err.name!=='AbortError')console.warn('Tile UTM gagal:',err);done(err,tile)});
-   return tile;
-  },
-  attribution:attribution
+// Basemap WMS yang dirender langsung oleh server dalam EPSG:32749 (UTM Zona 49S).
+// Ini menghindari pemanggilan export pada ArcGIS cached MapServer yang dapat gagal/blank.
+const wmsBase='https://ows.terrestris.de/osm/service';
+function utmWmsLayer(layerName,attribution){
+ return L.tileLayer.wms(wmsBase,{
+  layers:layerName,styles:'default',format:'image/png',transparent:false,
+  version:'1.1.1',srs:'EPSG:32749',uppercase:true,
+  attribution:attribution,tileSize:256,keepBuffer:2,
+  updateWhenIdle:true
  });
- return new Grid({tileSize:256, minZoom:0,maxZoom:16,keepBuffer:2,updateWhenIdle:true});
 }
-const arcgisRoot='https://server.arcgisonline.com/ArcGIS/rest/services/';
-const roadLayer=arcgisUtmLayer(arcgisRoot+'World_Street_Map/MapServer','© Esri, HERE, Garmin, OpenStreetMap contributors');
-const satelliteLayer=arcgisUtmLayer(arcgisRoot+'World_Imagery/MapServer','Imagery © Esri');
-const hybridLabels=arcgisUtmLayer(arcgisRoot+'Reference/World_Boundaries_and_Places/MapServer','Labels © Esri');
+const roadLayer=utmWmsLayer('OSM-WMS','© OpenStreetMap contributors · terrestris');
+const satelliteLayer=utmWmsLayer('TOPO-WMS','© OpenStreetMap contributors · terrestris');
+const hybridLabels=utmWmsLayer('OSM-Overlay-WMS','© OpenStreetMap contributors · terrestris');
 const hybridLayer=L.layerGroup([satelliteLayer,hybridLabels]);
 roadLayer.addTo(map);
-const layerControl=L.control.layers({'Jalan':roadLayer,'Satelit':satelliteLayer,'Hybrid (Satelit + label)':hybridLayer},{},{collapsed:true,position:'topright'}).addTo(map);
+const layerControl=L.control.layers({'Jalan':roadLayer,'Topografi':satelliteLayer,'Jalan + label':hybridLayer},{},{collapsed:true,position:'topright'}).addTo(map);
 layerControl.getContainer().title='Pilih tampilan basemap';
 const drawnItems=new L.FeatureGroup().addTo(map);let drawControl=null;
 function setStatus(msg,type=''){const el=$('status');el.textContent=msg;el.className='status '+type}
