@@ -178,6 +178,7 @@ function setMapMode(mode){
 }
 $('view2d').addEventListener('click',()=>setMapMode('2d'));
 $('view3d').addEventListener('click',()=>setMapMode('3d'));
+setMapMode('3d'); // Tampilan awal: kamera 200 meter.
 
 $('mapReset').addEventListener('click',()=>map.setView(initialMapView.center,initialMapView.zoom,{animate:true}));
 $('mapFullscreen').addEventListener('click',async()=>{const target=mapPanel;if(!document.fullscreenElement){try{await target.requestFullscreen();$('mapFullscreen').innerHTML='⤢ <span>Keluar layar penuh</span>';}catch(err){console.warn('Fullscreen tidak tersedia:',err);}}else{await document.exitFullscreen();}});
