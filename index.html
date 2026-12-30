@@ -24,7 +24,7 @@
 /* Map workspace refinement */
 .spatial-workspace{grid-template-columns:minmax(0,1fr) 270px;gap:15px}
 .spatial-workspace #spatialMapDock>.panel{padding:16px;background:linear-gradient(180deg,#fff 0%,#fbfdf9 100%);border-color:#dce8d8;box-shadow:0 12px 34px #183f2b0c}
-.spatial-workspace #cesiumMap{height:clamp(480px,66vh,740px);width:100%;border:1px solid #dce6d8;border-radius:12px;overflow:hidden;background:#dce8ef}.spatial-workspace #cesiumMap[hidden]{display:none!important}.spatial-workspace #map[hidden]{display:none!important}.map-tool-btn.active{background:#eaf4e9;border-color:#9fbd9a;color:#145638}.spatial-workspace #map{height:clamp(480px,66vh,740px);border:1px solid #dce6d8;border-radius:12px;background:#e8eee5}
+.spatial-workspace #map{height:clamp(480px,66vh,740px);border:1px solid #dce6d8;border-radius:12px;background:#e8eee5}
 .maphead{align-items:center;margin-bottom:13px}
 .map-title-wrap{display:grid;gap:3px}
 .map-kicker{font-size:9px;letter-spacing:.14em;font-weight:850;color:#8b9a83}
@@ -53,9 +53,9 @@
 .leaflet-control-scale-line{border-color:#45694c!important;color:#45694c!important;background:#ffffffd9!important}
 .spatial-sidebar{gap:14px}
 .spatial-side-card{box-shadow:0 5px 18px #193d2408}
-@media(max-width:980px){.spatial-workspace{grid-template-columns:minmax(0,1fr) 250px}.spatial-workspace #map,.spatial-workspace #cesiumMap{height:520px}}
-@media(max-width:760px){.spatial-workspace #map,.spatial-workspace #cesiumMap{height:440px}.maphead{align-items:flex-start;flex-direction:column}.map-head-actions{justify-content:flex-start;width:100%}.map-readout{gap:7px}.map-readout em{width:100%}}
-@media(max-width:480px){.spatial-workspace #map,.spatial-workspace #cesiumMap{height:400px}.map-tool-btn{padding:7px 8px}.map-tool-btn span{display:none}.map-head-actions .tag{font-size:10px}}
+@media(max-width:980px){.spatial-workspace{grid-template-columns:minmax(0,1fr) 250px}.spatial-workspace #map{height:520px}}
+@media(max-width:760px){.spatial-workspace #map{height:440px}.maphead{align-items:flex-start;flex-direction:column}.map-head-actions{justify-content:flex-start;width:100%}.map-readout{gap:7px}.map-readout em{width:100%}}
+@media(max-width:480px){.spatial-workspace #map{height:400px}.map-tool-btn{padding:7px 8px}.map-tool-btn span{display:none}.map-head-actions .tag{font-size:10px}}
 
 </style>
 </head>
@@ -100,7 +100,7 @@
 <hr style="border:0;border-top:1px solid var(--line);margin:18px 0">
 <p class="hint"><b>Catatan:</b> Data diproses di browser perangkat Anda. Berkas tidak dikirim ke server. SHP akan diunduh dalam format ZIP.</p>
 </section>
-<section class="panel"><div class="maphead"><div class="map-title-wrap"><span class="map-kicker">LIVE SPATIAL CANVAS</span><h2>Peta Interaktif Kabupaten Pekalongan</h2></div><div class="map-head-actions"><span class="tag" id="featureCount">UTM 49S · EPSG:32749</span><button class="map-tool-btn active" id="view2d" type="button">2D</button><button class="map-tool-btn" id="view3d" type="button">3D · 200 m</button><button class="map-tool-btn" id="mapReset" type="button" title="Kembali ke tampilan awal">⌖ <span>Awal</span></button><button class="map-tool-btn" id="mapFullscreen" type="button" title="Layar penuh">⛶ <span>Layar penuh</span></button></div></div><div id="map"></div><div id="cesiumMap" hidden></div><div class="map-readout" id="mapReadout"><span><i></i> Kursor peta</span><b>Lat -7.026760° · Lon 109.580650°</b><em>UTM 49S: — E · — N</em></div></section>
+<section class="panel"><div class="maphead"><div class="map-title-wrap"><span class="map-kicker">LIVE SPATIAL CANVAS</span><h2>Peta Interaktif Kabupaten Pekalongan</h2></div><div class="map-head-actions"><span class="tag" id="featureCount">UTM 49S · EPSG:32749</span><button class="map-tool-btn" id="mapReset" type="button" title="Kembali ke tampilan awal">⌖ <span>Awal</span></button><button class="map-tool-btn" id="mapFullscreen" type="button" title="Layar penuh">⛶ <span>Layar penuh</span></button></div></div><div id="map"></div><div class="map-readout" id="mapReadout"><span><i></i> Kursor peta</span><b>Lat -7.026760° · Lon 109.580650°</b><em>UTM 49S: — E · — N</em></div></section>
 </div></main>
 <div class="footer">GISHub · Geospatial Information Hub Kabupaten Pekalongan</div>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -139,62 +139,11 @@ const UTM49S_DEF='+proj=utm +zone=49 +south +datum=WGS84 +units=m +no_defs';
 const UTM49S_RESOLUTIONS=Array.from({length:17},(_,z)=>8192/Math.pow(2,z));
 const UTM49S_CRS=new L.Proj.CRS('EPSG:32749',UTM49S_DEF,{origin:[166021.4431,10000000],resolutions:UTM49S_RESOLUTIONS});
 const map=L.map('map',{crs:UTM49S_CRS,zoomControl:false,minZoom:0,maxZoom:16,zoomSnap:1,zoomDelta:1,worldCopyJump:false}).setView([-7.02676,109.58065],14);L.control.scale({position:'bottomleft',metric:true,imperial:false,maxWidth:150}).addTo(map);L.control.zoom({position:'bottomleft'}).addTo(map);let userLocationMarker=null,userLocationAccuracy=null;const LocateControl=L.Control.extend({options:{position:'bottomright'},onAdd:function(){const box=L.DomUtil.create('div','leaflet-bar leaflet-control leaflet-control-locate');const btn=L.DomUtil.create('a','',box);btn.href='#';btn.title='Tampilkan lokasi terkini';btn.setAttribute('role','button');btn.setAttribute('aria-label','Tampilkan lokasi terkini');btn.innerHTML='⌖';L.DomEvent.disableClickPropagation(box);L.DomEvent.on(btn,'click',function(e){L.DomEvent.preventDefault(e);if(!navigator.geolocation){alert('Browser ini tidak mendukung fitur lokasi.');return;}btn.setAttribute('aria-busy','true');navigator.geolocation.getCurrentPosition(function(pos){btn.removeAttribute('aria-busy');const latlng=[pos.coords.latitude,pos.coords.longitude],accuracy=pos.coords.accuracy||0;map.setView(latlng,Math.max(map.getZoom(),16));if(userLocationMarker)map.removeLayer(userLocationMarker);if(userLocationAccuracy)map.removeLayer(userLocationAccuracy);userLocationAccuracy=L.circle(latlng,{radius:accuracy,color:'#2877a8',weight:1,fillColor:'#2877a8',fillOpacity:.12}).addTo(map);userLocationMarker=L.circleMarker(latlng,{radius:8,color:'#fff',weight:3,fillColor:'#2877a8',fillOpacity:1}).addTo(map).bindPopup('Lokasi Anda<br>Akurasi sekitar '+Math.round(accuracy)+' meter').openPopup();},function(err){btn.removeAttribute('aria-busy');const msg={1:'Izin lokasi ditolak. Aktifkan izin lokasi untuk situs ini di browser.',2:'Lokasi tidak dapat ditemukan. Periksa GPS atau koneksi perangkat.',3:'Permintaan lokasi terlalu lama. Silakan coba lagi.'};alert(msg[err.code]||'Tidak dapat mengambil lokasi terkini.');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});});return box;}});map.addControl(new LocateControl());
-const initialMapView={center:[-7.02676,109.58065],zoom:14};
-let cesiumViewer=null,activeMapMode='2d';
-async function initCesiumView(){
- if(cesiumViewer)return cesiumViewer;
- if(!window.Cesium)throw new Error('CesiumJS gagal dimuat. Periksa koneksi internet/CDN.');
- const C=window.Cesium;
- // Ambil layanan imagery Esri melalui provider ArcGIS resmi Cesium.
- const imagery=await C.ArcGisMapServerImageryProvider.fromUrl(
-  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer'
- );
- const labels=await C.ArcGisMapServerImageryProvider.fromUrl(
-  'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer'
- );
- cesiumViewer=new C.Viewer('cesiumMap',{
-  animation:false,timeline:false,baseLayerPicker:false,geocoder:false,
-  homeButton:false,sceneModePicker:false,navigationHelpButton:false,
-  infoBox:false,selectionIndicator:false,fullscreenButton:false,
-  terrainProvider:new C.EllipsoidTerrainProvider(),
-  imageryProvider:false,baseLayer:false
- });
- cesiumViewer.imageryLayers.removeAll();
- cesiumViewer.imageryLayers.addImageryProvider(imagery);
- cesiumViewer.imageryLayers.addImageryProvider(labels);
- cesiumViewer.scene.globe.show=true;
- cesiumViewer.scene.globe.baseColor=C.Color.fromCssColorString('#d9e4d2');
- cesiumViewer.scene.backgroundColor=C.Color.fromCssColorString('#d9e4d2');
- cesiumViewer.scene.globe.depthTestAgainstTerrain=false;
- cesiumViewer.camera.setView({
-  destination:C.Cartesian3.fromDegrees(109.580650,-7.026760,200),
-  orientation:{heading:0,pitch:C.Math.toRadians(-90),roll:0}
- });
- cesiumViewer.resize();
- return cesiumViewer;
-}
-function setMapMode(mode){
- activeMapMode=mode;
- const is3d=mode==='3d';
- $('map').hidden=is3d;
- $('cesiumMap').hidden=!is3d;
- $('mapReadout').hidden=is3d;
- $('view2d').classList.toggle('active',!is3d);
- $('view3d').classList.toggle('active',is3d);
- $('featureCount').textContent=is3d?'3D · Kamera 200 m':'UTM 49S · EPSG:32749';
- if(is3d){
-  $('featureCount').textContent='3D · Memuat hybrid · 200 m';
-  initCesiumView().then(()=>{requestAnimationFrame(()=>cesiumViewer.resize());$('featureCount').textContent='3D · Kamera 200 m';})
-   .catch(err=>{console.error('Cesium/Esri imagery gagal:',err);$('featureCount').textContent='3D · Gagal memuat basemap';alert('Basemap 3D gagal dimuat: '+(err.message||err));});
- }else{setTimeout(()=>map.invalidateSize(),80);}
-}
-$('view2d').addEventListener('click',()=>setMapMode('2d'));
-$('view3d').addEventListener('click',()=>setMapMode('3d'));
-setMapMode('3d'); // Tampilan awal: kamera 200 meter.
-
+// Leaflet 2D: gunakan zoom dekat sebagai padanan tampilan awal sekitar 200 m.
+const initialMapView={center:[-7.02676,109.58065],zoom:18};
 $('mapReset').addEventListener('click',()=>map.setView(initialMapView.center,initialMapView.zoom,{animate:true}));
 $('mapFullscreen').addEventListener('click',async()=>{const target=mapPanel;if(!document.fullscreenElement){try{await target.requestFullscreen();$('mapFullscreen').innerHTML='⤢ <span>Keluar layar penuh</span>';}catch(err){console.warn('Fullscreen tidak tersedia:',err);}}else{await document.exitFullscreen();}});
-document.addEventListener('fullscreenchange',()=>{$('mapFullscreen').innerHTML=document.fullscreenElement?'⤢ <span>Keluar layar penuh</span>':'⛶ <span>Layar penuh</span>';setTimeout(()=>{map.invalidateSize();if(cesiumViewer)cesiumViewer.resize();},120);});
+document.addEventListener('fullscreenchange',()=>{$('mapFullscreen').innerHTML=document.fullscreenElement?'⤢ <span>Keluar layar penuh</span>':'⛶ <span>Layar penuh</span>';setTimeout(()=>map.invalidateSize(),120);});
 map.on('mousemove',e=>{const ll=e.latlng,utm=proj4('EPSG:4326','EPSG:32749',[ll.lng,ll.lat]);$('mapReadout').innerHTML='<span><i></i> Kursor peta</span><b>Lat '+ll.lat.toFixed(6)+'° · Lon '+ll.lng.toFixed(6)+'°</b><em>UTM 49S: '+utm[0].toFixed(2)+' E · '+utm[1].toFixed(2)+' N</em>';});
 map.on('mouseout',()=>{$('mapReadout').innerHTML='<span><i></i> Kursor peta</span><b>Lat -7.026760° · Lon 109.580650°</b><em>UTM 49S: — E · — N</em>';});
 // Titik acuan awal GISHub: Tugu Titik Nol Kilometer Kajen.
