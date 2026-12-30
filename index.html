@@ -181,9 +181,17 @@ const arcgisRoot='https://server.arcgisonline.com/ArcGIS/rest/services/';
 const roadLayer=arcgisUtmLayer(arcgisRoot+'World_Street_Map/MapServer','© Esri, HERE, Garmin, OpenStreetMap contributors');
 const satelliteLayer=arcgisUtmLayer(arcgisRoot+'World_Imagery/MapServer','Imagery © Esri');
 const hybridLabels=arcgisUtmLayer(arcgisRoot+'Reference/World_Boundaries_and_Places/MapServer','Labels © Esri',true);
+const terrainLayer=arcgisUtmLayer(arcgisRoot+'World_Terrain_Base/MapServer','Terrain © Esri');
+const hillshadeLayer=arcgisUtmLayer(arcgisRoot+'World_Hillshade/MapServer','Hillshade © Esri');
 const hybridLayer=L.layerGroup([satelliteLayer,hybridLabels]);
 hybridLayer.addTo(map);
-const layerControl=L.control.layers({'Jalan':roadLayer,'Satelit':satelliteLayer,'Hybrid':hybridLayer},{},{collapsed:true,position:'topright'}).addTo(map);
+const layerControl=L.control.layers({
+ 'Hybrid (Satelit + label)':hybridLayer,
+ 'Terrain':terrainLayer,
+ 'Hillshade':hillshadeLayer,
+ 'Jalan':roadLayer,
+ 'Satelit':satelliteLayer
+},{},{collapsed:true,position:'topright'}).addTo(map);
 layerControl.getContainer().title='Pilih tampilan peta';
 const drawnItems=new L.FeatureGroup().addTo(map);let drawControl=null;
 function setStatus(msg,type=''){const el=$('status');el.textContent=msg;el.className='status '+type}
