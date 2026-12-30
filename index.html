@@ -125,6 +125,15 @@ html,body{max-width:100%;overflow-x:hidden}
  .leaflet-control-layers-toggle{width:38px!important;height:38px!important}
 }
 
+
+ .village-tools{margin-top:13px;padding-top:12px;border-top:1px solid var(--line);display:grid;gap:8px}
+ .village-tools-heading{display:flex;align-items:center;justify-content:space-between;font-size:12px}
+ #villageLayerStatus{font-size:10px;color:var(--muted);font-weight:600}
+ .village-field-label{font-size:10px;color:var(--muted);font-weight:700;margin-top:3px}
+ #villageDistrictFilter,#villageSearch{width:100%;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--surface,#fff);color:var(--text);padding:9px 10px;font:inherit;font-size:12px}
+ .village-label-toggle{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted)}
+ .village-count{font-size:10px;color:var(--muted);line-height:1.5}
+ .village-tools .admin-layer-toggle{margin:0}
 </style>
 </head>
 <body>
@@ -146,6 +155,15 @@ html,body{max-width:100%;overflow-x:hidden}
         <div class="admin-summary"><div><strong id="adminDistrictCount">Memuat…</strong><small>Kecamatan</small></div><div><strong id="adminVillageCount">—</strong><small>Jumlah desa</small></div></div>
         <div id="adminSelectedInfo" class="admin-selected-info">Klik salah satu poligon kecamatan pada peta untuk melihat informasi wilayah.</div>
         <p class="side-hint" id="adminLayerMessage">Memuat data batas administrasi…</p>
+        <div class="village-tools">
+         <div class="village-tools-heading"><b>Layer desa</b><span id="villageLayerStatus">Nonaktif</span></div>
+         <label class="admin-layer-toggle"><input id="villageLayerToggle" type="checkbox"><span class="layer-dot"></span><span><b>Batas desa</b></span></label>
+         <label class="village-field-label" for="villageDistrictFilter">Filter kecamatan</label><select id="villageDistrictFilter"><option value="">Semua kecamatan</option></select>
+         <label class="village-field-label" for="villageSearch">Cari desa</label><input id="villageSearch" type="search" placeholder="Nama desa atau kode desa…">
+         <label class="village-label-toggle"><input id="villageLabelsToggle" type="checkbox"> Tampilkan label nama desa</label>
+         <div class="village-count" id="villageLayerMessage">Menyiapkan data desa…</div>
+         <div class="admin-selected-info" id="villageSelectedInfo">Klik poligon desa untuk melihat detail.</div>
+        </div>
       </section>
       <section class="spatial-side-card">
         <div class="side-title"><span class="side-icon yellow-side-icon">⌁</span><div><strong>Alat geospasial</strong><small>Akses cepat pekerjaan</small></div></div>
@@ -283,6 +301,15 @@ const layerControl=L.control.layers({
 layerControl.getContainer().title='Pilih tampilan peta';
 const drawnItems=new L.FeatureGroup().addTo(map);let drawControl=null;
 let adminLayer=null,adminFeatures=[];
+let villageLayer=null,villageFeatures=[],selectedVillageLayer=null;
+const villageStyle={color:'#27856b',weight:1.05,opacity:.95,fillColor:'#65b99a',fillOpacity:.12};
+const villageHighlight={color:'#d49b16',weight:3,opacity:1,fillColor:'#f4c542',fillOpacity:.42};
+function villageMatches(f){const d=$('villageDistrictFilter')?.value||'',q=($('villageSearch')?.value||'').trim().toLocaleLowerCase('id'),p=f.properties||{};return (!d||String(p.WADMKC||'')===d)&&(!q||String(p.WADMKD||'').toLocaleLowerCase('id').includes(q)||String(p.KDEPUM||'').toLocaleLowerCase('id').includes(q));}
+function showVillageInfo(p){const a=Number(p.LUASWH);$('villageSelectedInfo').innerHTML='<b>'+String(p.WADMKD||'Desa')+'</b><div>Kecamatan: '+String(p.WADMKC||'—')+'</div><div>Kode desa: '+String(p.KDEPUM||'—')+'</div><div>Luas data: '+(Number.isFinite(a)?a.toLocaleString('id-ID',{maximumFractionDigits:4})+' km²':'—')+'</div><div>Status: '+String(p.Status||'—')+'</div>';}
+function refreshVillageLayer(){if(!villageLayer)return;villageLayer.clearLayers();selectedVillageLayer=null;const visible=villageFeatures.filter(villageMatches);villageLayer.addData({type:'FeatureCollection',features:visible});$('villageLayerMessage').textContent=visible.length+' dari '+villageFeatures.length+' desa ditampilkan'+(($('villageDistrictFilter').value||$('villageSearch').value)?' sesuai filter.':'.');$('villageLayerStatus').textContent=$('villageLayerToggle').checked?'Aktif':'Nonaktif';}
+async function loadVillageLayer(){const msg=$('villageLayerMessage');try{await ensureTopoJSON();const response=await fetch('./data/Pekalongan.topojson',{cache:'default'});if(!response.ok)throw Error('Berkas desa tidak ditemukan (HTTP '+response.status+').');const topology=await response.json(),object=topology.objects&&topology.objects.Pekalongan;if(!object)throw Error('Objek TopoJSON "Pekalongan" tidak ditemukan.');const fc=topojson.feature(topology,object);villageFeatures=(fc.features||[]).filter(f=>f.geometry&&f.properties);const districts=[...new Set(villageFeatures.map(f=>String(f.properties.WADMKC||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'id'));const select=$('villageDistrictFilter');districts.forEach(n=>{const o=document.createElement('option');o.value=n;o.textContent=n;select.appendChild(o)});villageLayer=L.geoJSON(null,{style:()=>villageStyle,onEachFeature:(feature,layer)=>{layer.bindTooltip(feature.properties?.WADMKD||'Desa',{sticky:true,direction:'center',permanent:$('villageLabelsToggle').checked,className:'village-map-label'});layer.on('click',()=>{if(selectedVillageLayer)selectedVillageLayer.setStyle(villageStyle);selectedVillageLayer=layer;layer.setStyle(villageHighlight);layer.bringToFront();showVillageInfo(feature.properties||{});});}});if($('villageLayerToggle').checked)villageLayer.addTo(map);refreshVillageLayer();msg.textContent=villageFeatures.length+' desa dari '+districts.length+' kecamatan siap ditampilkan.';}catch(err){console.error('Layer desa:',err);msg.textContent='Gagal memuat layer desa: '+err.message;}}
+function updateVillageLabels(){if(!villageLayer)return;villageLayer.eachLayer(l=>{if($('villageLabelsToggle').checked)l.openTooltip();else l.closeTooltip();});}
+
 const adminStyle={color:'#f4c542',weight:2.5,opacity:1,fillColor:'transparent',fillOpacity:0};
 const adminHighlight={color:'#d9a900',weight:3.2,opacity:1,fillColor:'#f4c542',fillOpacity:0.32};
 function showAdminInfo(p){
@@ -338,6 +365,10 @@ $('adminLayerToggle').addEventListener('change',e=>{
  if(e.target.checked){adminLayer.addTo(map);$('adminLayerStatus').textContent='Aktif'}
  else{map.removeLayer(adminLayer);$('adminLayerStatus').textContent='Nonaktif'}
 });
+$('villageLayerToggle').addEventListener('change',e=>{if(!villageLayer)return;if(e.target.checked){villageLayer.addTo(map);$('villageLayerStatus').textContent='Aktif'}else{map.removeLayer(villageLayer);$('villageLayerStatus').textContent='Nonaktif'}});
+$('villageDistrictFilter').addEventListener('change',refreshVillageLayer);
+$('villageSearch').addEventListener('input',refreshVillageLayer);
+$('villageLabelsToggle').addEventListener('change',updateVillageLabels);
 // Muat layer administrasi setelah peta utama sempat dirender.
 const scheduleAdminLoad=()=>{if('requestIdleCallback'in window)requestIdleCallback(()=>loadAdminLayer(),{timeout:1800});else setTimeout(loadAdminLayer,900)};
 if(document.readyState==='complete')scheduleAdminLoad();else window.addEventListener('load',scheduleAdminLoad,{once:true});
