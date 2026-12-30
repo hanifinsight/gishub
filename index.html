@@ -151,10 +151,14 @@ function initCesiumView(){
   infoBox:false,selectionIndicator:false,fullscreenButton:false,
   terrainProvider:new C.EllipsoidTerrainProvider(),
   imageryProvider:new C.UrlTemplateImageryProvider({
-   url:'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-   credit:'© OpenStreetMap contributors',maximumLevel:19
+   url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+   credit:'Imagery © Esri',maximumLevel:19
   })
  });
+ cesiumViewer.imageryLayers.addImageryProvider(new C.UrlTemplateImageryProvider({
+  url:'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+  credit:'Labels © Esri',maximumLevel:19
+ }));
  cesiumViewer.scene.globe.depthTestAgainstTerrain=false;
  cesiumViewer.camera.setView({
   destination:C.Cartesian3.fromDegrees(109.580650,-7.026760,200),
