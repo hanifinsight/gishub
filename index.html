@@ -202,8 +202,8 @@ const arcgisRoot='https://server.arcgisonline.com/ArcGIS/rest/services/';
 const roadLayer=arcgisUtmLayer(arcgisRoot+'World_Street_Map/MapServer','© Esri, HERE, Garmin, OpenStreetMap contributors');
 const satelliteLayer=arcgisUtmLayer(arcgisRoot+'World_Imagery/MapServer','Imagery © Esri');
 const hybridLabels=arcgisUtmLayer(arcgisRoot+'Reference/World_Boundaries_and_Places/MapServer','Labels © Esri',true);
-const terrainLayer=arcgisUtmLayer(arcgisRoot+'World_Terrain_Base/MapServer','Terrain © Esri',false,'png32');
-const hillshadeLayer=arcgisUtmLayer(arcgisRoot+'World_Hillshade/MapServer','Hillshade © Esri',false,'png32');
+const terrainLayer=arcgisUtmLayer(arcgisRoot+'World_Terrain_Base/MapServer','Terrain © Esri',false,'jpg');
+const hillshadeLayer=arcgisUtmLayer(arcgisRoot+'Elevation/World_Hillshade/MapServer','Hillshade © Esri',false,'jpg');
 const hybridLayer=L.layerGroup([satelliteLayer,hybridLabels]);
 hybridLayer.addTo(map);
 const layerControl=L.control.layers({
