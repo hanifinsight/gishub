@@ -134,6 +134,46 @@ html,body{max-width:100%;overflow-x:hidden}
  .village-label-toggle{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted)}
  .village-count{font-size:10px;color:var(--muted);line-height:1.5}
  .village-tools .admin-layer-toggle{margin:0}
+
+/* Layer & data panel — consistent control system */
+.spatial-sidebar{gap:12px;align-content:start;min-width:0}
+.layer-data-card{padding:16px!important;display:grid;gap:0}
+.layer-panel-heading{margin:0 0 14px}
+.layer-section{display:grid;gap:9px;padding:13px 0;border-top:1px solid #edf1e9}
+.layer-section-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:1px}
+.layer-section-heading>span:first-child{font-size:9px;font-weight:850;letter-spacing:.105em;color:#7b8b7a}
+.layer-section-meta{font-size:9px;color:#98a397}
+.layer-row{min-height:54px;padding:9px 10px!important;gap:9px!important;background:#f8faf6!important;border:1px solid #e7ede3!important;border-radius:10px!important}
+.layer-row:hover{border-color:#cbdcc7!important;background:#f4f8f1!important}
+.layer-row input{flex:0 0 15px}
+.layer-row .layer-dot{width:9px;height:9px;flex:0 0 9px}
+.layer-row .village-dot{background:#4d9ca0;box-shadow:0 0 0 3px #4d9ca01c}
+.layer-name{display:grid;gap:3px;flex:1;min-width:0}
+.layer-name b{font-size:11px;line-height:1.25;color:#294331}
+.layer-name small{font-size:9px;line-height:1.3;color:#899589;font-weight:500}
+.layer-status{flex:0 0 auto;padding:4px 7px;border-radius:20px;background:#eaf3e8;color:#34734b!important;font-size:9px!important;line-height:1.2}
+#villageLayerStatus{color:#7c887b;font-weight:750}
+.admin-summary{gap:9px;margin-top:0}
+.admin-summary>div{padding:11px 12px;background:#f4f7f1;border:1px solid #edf1e9;border-radius:10px}
+.admin-summary strong{font-size:19px;line-height:1.2}
+.admin-summary small{font-size:9px;margin-top:3px}
+.admin-selected-info{margin-top:9px;padding:10px 11px;border:1px solid #e8ede4;border-radius:9px;background:#fff;font-size:10px;line-height:1.55}
+.side-hint{margin:8px 1px 0;font-size:9px;line-height:1.5}
+.village-tools{margin:0!important;padding:13px 0 0!important;border-top:1px solid #edf1e9!important;gap:8px!important}
+.village-field-label{font-size:10px!important;font-weight:700!important;color:#697b6a!important;margin:3px 0 0!important}
+#villageDistrictFilter,#villageSearch{height:39px;padding:9px 11px!important;border:1px solid #dfe8dc!important;border-radius:9px!important;background:#fff!important;font-size:11px!important;outline:none;box-shadow:none}
+#villageDistrictFilter:focus,#villageSearch:focus{border-color:#77a986!important;box-shadow:0 0 0 3px #2e8b5712!important}
+.village-search-wrap{position:relative}
+.village-search-wrap>span{position:absolute;left:11px;top:7px;color:#849384;font-size:18px;line-height:22px;pointer-events:none}
+.village-search-wrap input{padding-left:33px!important}
+.village-label-toggle{margin:3px 0 0!important;font-size:10px!important;color:#657665!important;line-height:1.4}
+.village-label-toggle input{accent-color:#176b45;width:14px;height:14px;margin:0}
+.village-count{padding:8px 10px;border-radius:8px;background:#f5f8f2;color:#788778;font-size:9px;line-height:1.5}
+.village-selected-info{margin-top:0!important}
+.spatial-sidebar .tool-link{padding:10px 3px}
+.spatial-sidebar .tool-link:first-of-type{border-top:0}
+@media(max-width:760px){.layer-data-card{padding:15px!important}.layer-row{min-height:51px}}
+
 </style>
 </head>
 <body>
@@ -149,20 +189,31 @@ html,body{max-width:100%;overflow-x:hidden}
   <div class="spatial-workspace">
     <div id="spatialMapDock"></div>
     <aside class="spatial-sidebar">
-      <section class="spatial-side-card">
-        <div class="side-title"><span class="side-icon">▤</span><div><strong>Layer & data</strong><small>Kelola informasi peta</small></div></div>
-        <label class="admin-layer-toggle"><input id="adminLayerToggle" type="checkbox" checked><span class="layer-dot"></span><span><b>Batas wilayah</b></span><span class="layer-toggle" id="adminLayerStatus">Aktif</span></label>
-        <div class="admin-summary"><div><strong id="adminDistrictCount">Memuat…</strong><small>Kecamatan</small></div><div><strong id="adminVillageCount">—</strong><small>Jumlah desa</small></div></div>
-        <div id="adminSelectedInfo" class="admin-selected-info">Klik salah satu poligon kecamatan pada peta untuk melihat informasi wilayah.</div>
-        <p class="side-hint" id="adminLayerMessage">Memuat data batas administrasi…</p>
-        <div class="village-tools">
-         <div class="village-tools-heading"><b>Layer desa</b><span id="villageLayerStatus">Nonaktif</span></div>
-         <label class="admin-layer-toggle"><input id="villageLayerToggle" type="checkbox"><span class="layer-dot"></span><span><b>Batas desa</b></span></label>
-         <label class="village-field-label" for="villageDistrictFilter">Filter kecamatan</label><select id="villageDistrictFilter"><option value="">Semua kecamatan</option></select>
-         <label class="village-field-label" for="villageSearch">Cari desa</label><input id="villageSearch" type="search" placeholder="Nama desa atau kode desa…">
-         <label class="village-label-toggle"><input id="villageLabelsToggle" type="checkbox"> Tampilkan label nama desa</label>
-         <div class="village-count" id="villageLayerMessage">Menyiapkan data desa…</div>
-         <div class="admin-selected-info" id="villageSelectedInfo">Klik poligon desa untuk melihat detail.</div>
+      <section class="spatial-side-card layer-data-card">
+        <div class="side-title layer-panel-heading"><span class="side-icon">▤</span><div><strong>Layer & data</strong><small>Kelola tampilan dan informasi wilayah</small></div></div>
+
+        <div class="layer-section">
+          <div class="layer-section-heading"><span>BATAS ADMINISTRASI</span><span class="layer-section-meta">2 layer</span></div>
+          <label class="admin-layer-toggle layer-row"><input id="adminLayerToggle" type="checkbox" checked><span class="layer-dot"></span><span class="layer-name"><b>Batas kecamatan</b><small>Administrasi tingkat kecamatan</small></span><span class="layer-toggle layer-status" id="adminLayerStatus">Aktif</span></label>
+          <label class="admin-layer-toggle layer-row"><input id="villageLayerToggle" type="checkbox"><span class="layer-dot village-dot"></span><span class="layer-name"><b>Batas desa</b><small>Administrasi tingkat desa</small></span><span class="layer-toggle layer-status" id="villageLayerStatus">Nonaktif</span></label>
+        </div>
+
+        <div class="layer-section">
+          <div class="layer-section-heading"><span>RINGKASAN WILAYAH</span><span class="layer-section-meta">Kab. Pekalongan</span></div>
+          <div class="admin-summary"><div><strong id="adminDistrictCount">Memuat…</strong><small>Kecamatan</small></div><div><strong id="adminVillageCount">—</strong><small>Jumlah desa</small></div></div>
+          <div id="adminSelectedInfo" class="admin-selected-info">Pilih poligon kecamatan pada peta untuk melihat informasi wilayah.</div>
+          <p class="side-hint" id="adminLayerMessage">Memuat data batas administrasi…</p>
+        </div>
+
+        <div class="layer-section village-tools">
+          <div class="layer-section-heading"><span>FILTER LAYER DESA</span><span class="layer-section-meta">Opsional</span></div>
+          <label class="village-field-label" for="villageDistrictFilter">Kecamatan</label>
+          <select id="villageDistrictFilter"><option value="">Semua kecamatan</option></select>
+          <label class="village-field-label" for="villageSearch">Cari desa</label>
+          <div class="village-search-wrap"><span aria-hidden="true">⌕</span><input id="villageSearch" type="search" placeholder="Nama desa atau kode desa…"></div>
+          <label class="village-label-toggle"><input id="villageLabelsToggle" type="checkbox"> Tampilkan label nama desa</label>
+          <div class="village-count" id="villageLayerMessage">Menyiapkan data desa…</div>
+          <div class="admin-selected-info village-selected-info" id="villageSelectedInfo">Pilih poligon desa pada peta untuk melihat detail.</div>
         </div>
       </section>
       <section class="spatial-side-card">
